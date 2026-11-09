@@ -10,7 +10,8 @@
       Content-Security-Policy — Stripe rules:
         script-src : allow our bundle + Stripe.js CDN only
         frame-src  : Stripe iframes (3-D Secure, bank redirects)
-        connect-src: our API + Stripe API (PaymentIntents calls)
+        connect-src: our API (api.tradelink.direct in production, *.onrender.com
+                     and localhost for dev) + Stripe API (PaymentIntents calls)
       Card data is collected inside Stripe-hosted iframes — it never
       touches our DOM, network, or state (rule #1).
     -->
@@ -24,7 +25,7 @@
         img-src     'self' data: https: blob:;
         font-src    'self' data:;
         frame-src   https://js.stripe.com;
-        connect-src 'self' https://api.stripe.com http://localhost:3000 http://localhost:3001 https://*.onrender.com wss: ws:;
+        connect-src 'self' https://api.tradelink.direct https://api.stripe.com http://localhost:3000 http://localhost:3001 https://*.onrender.com wss: ws:;
       "
     />
 
