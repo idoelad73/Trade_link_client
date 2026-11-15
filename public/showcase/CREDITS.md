@@ -7,14 +7,21 @@ business names.
 
 | File | Source |
 |---|---|
-| brownstone-kitchen.jpg | https://unsplash.com/photos/Wh44X8kJkzk |
+| brownstone-kitchen.jpg | https://unsplash.com/photos/z3QZ6gjGRt4 (kitchen interior) |
 | downtown-office.jpg    | https://unsplash.com/photos/LonlxBtH1c4 |
 | retail-store.jpg       | https://unsplash.com/photos/mQ4Ty8VmnPk (left part only) |
 | family-home.jpg        | https://unsplash.com/photos/XUZ0DUrDXkc |
-| backyard-deck.jpg      | https://unsplash.com/photos/pfjbYclbweY |
+| backyard-deck.jpg      | https://unsplash.com/photos/90Y7tjHJbFo (backyard deck) |
 | restaurant.jpg         | https://unsplash.com/photos/ZCE0OxCVtHo |
 
-## Example trade pro avatars (pros/*.svg)
+## Sample trade pro avatars (pros/*.jpg)
 
-Illustrations drawn for TradeLink (no photos of real people), so no license or
-likeness concerns. Edit the SVGs directly to change them.
+Free Unsplash photos of trade work with no recognisable faces, cropped to 320x320.
+
+| File | Source |
+|---|---|
+| pros/electrician.jpg | https://unsplash.com/photos/U3GiK1u5j24 |
+| pros/plumber.jpg     | https://unsplash.com/photos/jaP5ClBdIyU |
+| pros/carpenter.jpg   | https://unsplash.com/photos/dQyi9-yObiM |
+| pros/hvac.jpg        | https://unsplash.com/photos/WwzK2S0h6zU |
+| pros/roofer.jpg      | https://unsplash.com/photos/4XMHsy4Rvi8 |

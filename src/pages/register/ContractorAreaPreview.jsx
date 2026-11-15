@@ -1,11 +1,8 @@
-import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Navbar from '../../components/Navbar';
 import useUIStore from '../../stores/uiStore';
-import { getPublicTradePros } from '../../api/public.js';
-import GradeBadge from '../../components/shared/GradeBadge.jsx';
 import useTradeRate from '../../hooks/useTradeRate.js';
-import { EXAMPLE_PROS, withExamples } from '../../constants/showcaseExamples.js';
+import { EXAMPLE_PROS } from '../../constants/showcaseExamples.js';
 
 const LIMIT = 5;
 
@@ -19,27 +16,17 @@ function ProPreviewCard({ pro, t, onClick }) {
       className="bg-white rounded-2xl border border-emerald-100 shadow-sm px-4 py-4 transition-all cursor-pointer hover:shadow-md"
     >
       {/* Row 1: avatar + name + rating + trade */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-4">
         <div className="flex-shrink-0">
           {pro.photo
-            ? <img src={pro.photo} alt={pro.fullName} className="w-12 h-12 rounded-xl object-cover object-top border border-slate-100" />
-            : <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-sky-100 to-amber-100 flex items-center justify-center text-2xl">🔧</div>
+            ? <img src={pro.photo} alt={pro.fullName} className="w-20 h-20 rounded-2xl object-cover border border-slate-100" />
+            : <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-sky-100 to-amber-100 flex items-center justify-center text-3xl">🔧</div>
           }
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-bold text-slate-800 text-base truncate flex items-center gap-2">
-            <span className="truncate">{pro.fullName}</span>
-            {pro.isExample && (
-              <span className="flex-shrink-0 text-[10px] font-bold uppercase tracking-wide bg-slate-50 text-slate-500 border border-slate-200 px-2 py-0.5 rounded-full">
-                {t.example}
-              </span>
-            )}
-          </p>
-          {/* Example pros never carry ratings — invented reviews must not be shown */}
-          {!pro.isExample && pro.avgGrade
-            ? <div className="mt-0.5 mb-0.5"><GradeBadge avg={pro.avgGrade} count={pro.gradeCount ?? 0} /></div>
-            : <p className="text-[10px] text-slate-300 italic mt-0.5">{t.noReviews}</p>
-          }
+          <p className="font-bold text-slate-800 text-base truncate">{pro.fullName}</p>
+          {/* Sample pros never carry ratings — invented reviews must not be shown */}
+          <p className="text-[10px] text-slate-300 italic mt-0.5">{t.noReviews}</p>
           <p className="text-xs text-slate-300 italic truncate">{t.addressHidden}</p>
         </div>
         <span className="flex-shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full whitespace-nowrap bg-sky-50 text-sky-700 border border-sky-200">
@@ -79,13 +66,11 @@ const content = {
     badge:    '🏗️ Contractors Area',
     title:    'Hire Skilled Trade Pros',
     subtitle: 'Rated, licensed professionals ready for your next project. Pick one to get started.',
-    sample:   'Pros on TradeLink',
     noReviews:'New on TradeLink',
-    example:  'Example',
+    sampleNote:  'Profiles shown are illustrative examples.',
     noRate:   'No rate',
     typical:  'Typical',
     addressHidden: 'Address visible after booking',
-    empty:    'Our first pros are joining soon — register to be ready.',
     hire:     'Register to hire',
     skip:     'Register as a contractor',
     back:     '← Back',
@@ -96,13 +81,11 @@ const content = {
     badge:    '🏗️ Área de Contratistas',
     title:    'Contrata Profesionales Calificados',
     subtitle: 'Profesionales calificados y con licencia listos para tu próximo proyecto. Elige uno para empezar.',
-    sample:   'Profesionales en TradeLink',
     noReviews:'Nuevo en TradeLink',
-    example:  'Ejemplo',
+    sampleNote:  'Los perfiles mostrados son ejemplos ilustrativos.',
     noRate:   'Sin tarifa',
     typical:  'Típica',
     addressHidden: 'Dirección visible tras reservar',
-    empty:    'Nuestros primeros profesionales llegan pronto — regístrate para estar listo.',
     hire:     'Regístrate para contratar',
     skip:     'Registrarme como contratista',
     back:     '← Volver',
@@ -117,17 +100,8 @@ export default function ContractorAreaPreview() {
   const t = content[lang];
   const register = () => navigate('/register/contractor');
 
-  const [pros,    setPros]    = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    getPublicTradePros({ limit: LIMIT, featured: 1 })
-      .then((list) => setPros(list.slice(0, LIMIT)))
-      .catch(() => setPros([]))
-      // Real pros first; example cards fill the remaining slots
-      .then(() => setPros((real) => withExamples(real, EXAMPLE_PROS, LIMIT)))
-      .finally(() => setLoading(false));
-  }, []);
+  // Static sample profiles only — this page doesn't load real pros from the server
+  const samples = EXAMPLE_PROS.slice(0, LIMIT);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-sky-50 via-yellow-50 to-amber-50 font-sans text-slate-800 overflow-x-hidden">
@@ -157,22 +131,13 @@ export default function ContractorAreaPreview() {
           </div>
         </div>
 
-        <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-3 text-center">{t.sample}</p>
-
-        {/* Cards — latest pros from the server */}
-        {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="w-10 h-10 border-4 border-sky-200 border-t-sky-500 rounded-full animate-spin" />
-          </div>
-        ) : pros.length === 0 ? (
-          <p className="text-center py-16 text-slate-400">{t.empty}</p>
-        ) : (
+        {/* Sample profiles — disclosed by the small note under the list */}
         <div className="max-w-2xl mx-auto space-y-4">
-          {pros.map((pro) => (
+          {samples.map((pro) => (
             <ProPreviewCard key={pro._id} pro={pro} t={t} onClick={register} />
           ))}
         </div>
-        )}
+        <p className="text-[11px] text-slate-400 text-center mt-4">{t.sampleNote}</p>
 
         <div className="text-center mt-12">
           <button onClick={register}

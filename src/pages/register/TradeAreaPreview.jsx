@@ -1,15 +1,10 @@
-import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Navbar from '../../components/Navbar';
 import useUIStore from '../../stores/uiStore';
-import { getPublicSites } from '../../api/public.js';
-import { getExampleProjects, withExamples } from '../../constants/showcaseExamples.js';
+import { getExampleProjects } from '../../constants/showcaseExamples.js';
 
 // 6 cards = two full rows of 3 (or three rows of 2) — a symmetric grid at every width.
-// We fetch extra so projects with no open trade slot can be skipped without
-// leaving the grid short.
 const LIMIT = 6;
-const FETCH = 18;
 
 function fmtDate(dateKey) {
   if (!dateKey) return null;
@@ -29,17 +24,12 @@ function ProjectPreviewCard({ p, t, onClick }) {
     >
       <div className="relative">
         {p.photo ? (
-          <img src={p.photo} alt={p.name} className="w-full h-36 object-cover" />
+          <img src={p.photo} alt={p.name} className="w-full h-52 object-cover" />
         ) : (
           // Same placeholder as SiteCard when a project has no photo
-          <div className="w-full h-36 bg-gradient-to-br from-amber-50 to-sky-50 flex items-center justify-center text-4xl">
+          <div className="w-full h-52 bg-gradient-to-br from-amber-50 to-sky-50 flex items-center justify-center text-5xl">
             {p.type === 'residential' ? '🏠' : '🏢'}
           </div>
-        )}
-        {p.isExample && (
-          <span className="absolute top-2 left-2 text-[10px] font-bold uppercase tracking-wide bg-white/90 text-slate-500 border border-slate-200 px-2 py-0.5 rounded-full shadow-sm">
-            {t.example}
-          </span>
         )}
       </div>
 
@@ -105,12 +95,10 @@ const content = {
     badge:    '🔧 Professional Trade Area',
     title:    'Find Your Next Job',
     subtitle: 'Contractors near you are looking for skilled pros right now. Pick a project to get started.',
-    sample:   'Open projects on TradeLink',
-    empty:    'New projects are posted every week — register to be first in line.',
     types:    { residential: 'Residential', commercial: 'Commercial' },
     tradesLabel: 'Trades needed',
     active:   'active',
-    example:  'Example',
+    sampleNote:  'Projects shown are illustrative examples.',
     apply:    'Register to apply',
     skip:     'Register as a trade professional',
     back:     '← Back',
@@ -121,12 +109,10 @@ const content = {
     badge:    '🔧 Área de Profesionales',
     title:    'Encuentra tu Próximo Trabajo',
     subtitle: 'Contratistas cerca de ti buscan profesionales ahora mismo. Elige un proyecto para empezar.',
-    sample:   'Proyectos abiertos en TradeLink',
-    empty:    'Se publican proyectos nuevos cada semana — regístrate para ser el primero.',
     types:    { residential: 'Residencial', commercial: 'Comercial' },
     tradesLabel: 'Oficios necesarios',
     active:   'activo',
-    example:  'Ejemplo',
+    sampleNote:  'Los proyectos mostrados son ejemplos ilustrativos.',
     apply:    'Regístrate para aplicar',
     skip:     'Registrarme como profesional',
     back:     '← Volver',
@@ -141,25 +127,8 @@ export default function TradeAreaPreview() {
   const t = content[lang];
   const register = () => navigate('/register/trade');
 
-  const [projects, setProjects] = useState([]);
-  const [loading,  setLoading]  = useState(true);
-
-  useEffect(() => {
-    getPublicSites({ limit: FETCH, active: 1, withPhoto: 1 })
-      .then((sites) => setProjects(sites.map((s) => ({
-        ...s,
-        openTrades: (s.tradesNeeded || [])
-          .map((tr) => (typeof tr === 'string' ? { name: tr, assigned: false } : tr))
-          .filter((tr) => !tr.assigned),
-      }))
-        // A showcase card with no open trade looks empty — skip those
-        .filter((s) => s.openTrades.length > 0)
-        .slice(0, LIMIT)))
-      .catch(() => setProjects([]))
-      // Real projects first; example cards fill the remaining slots
-      .then(() => setProjects((real) => withExamples(real, getExampleProjects().map((e) => ({ ...e, openTrades: e.tradesNeeded })), LIMIT)))
-      .finally(() => setLoading(false));
-  }, []);
+  // Static sample projects only — this page doesn't load real projects from the server
+  const samples = getExampleProjects().map((e) => ({ ...e, openTrades: e.tradesNeeded })).slice(0, LIMIT);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-sky-50 via-yellow-50 to-amber-50 font-sans text-slate-800 overflow-x-hidden">
@@ -189,26 +158,15 @@ export default function TradeAreaPreview() {
           </div>
         </div>
 
-        <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-3 text-center">{t.sample}</p>
-
-        {/* Cards — latest active projects from the server */}
-        {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="w-10 h-10 border-4 border-amber-200 border-t-amber-500 rounded-full animate-spin" />
-          </div>
-        ) : projects.length === 0 ? (
-          <p className="text-center py-16 text-slate-400">{t.empty}</p>
-        ) : (
+        {/* Sample projects — disclosed by the small note under the grid */}
         <div className="max-w-5xl mx-auto flex flex-wrap justify-center gap-6">
-          {/* Centred flex-wrap: rows are equal height, and an incomplete last row
-              (fewer than 6 projects) sits in the middle instead of hugging the left. */}
-          {projects.map((p) => (
+          {samples.map((p) => (
             <div key={p._id} className="flex w-full sm:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-1rem)]">
               <ProjectPreviewCard p={p} t={t} onClick={register} />
             </div>
           ))}
         </div>
-        )}
+        <p className="text-[11px] text-slate-400 text-center mt-4">{t.sampleNote}</p>
 
         <div className="text-center mt-12">
           <button onClick={register}

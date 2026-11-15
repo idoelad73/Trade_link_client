@@ -1,7 +1,8 @@
-// Example cards for the public registration preview pages (/register/trade-area,
+// Sample cards for the public registration preview pages (/register/trade-area,
 // /register/contractor-area). They only fill empty slots after the real
-// projects / pros from the server, carry isExample: true, and are rendered with
-// a visible "Example" tag.
+// projects / pros from the server, carry isExample: true, and are rendered in a
+// separate "Sample projects" / "Sample profiles" section below the real ones —
+// that heading is the disclosure, so the cards themselves carry no tag.
 //
 // Deliberately NO ratings or review counts on example pros: invented ratings
 // shown to the public would be fake reviews (FTC rule, 2024). Example pros show
@@ -9,8 +10,8 @@
 //
 // Names are generic and fictional — don't use real buildings, companies or people.
 // Project photos: client/public/showcase/ (free Unsplash photos, see CREDITS.md there).
-// Pro avatars: client/public/showcase/pros/*.svg — illustrations, deliberately not
-// photos of real people (no model releases, no likeness attached to a fake profile).
+// Pro avatars: client/public/showcase/pros/*.jpg — work photos (tools, hands) with
+// no recognisable faces, so no real person is attached to a sample profile.
 
 // YYYY-MM-DD, `days` from today — keeps example dates in the future
 function inDays(days) {
@@ -78,14 +79,9 @@ export function getExampleProjects() {
 }
 
 export const EXAMPLE_PROS = [
-  { _id: 'example-pro-1', isExample: true, photo: '/showcase/pros/marcus.svg', fullName: 'Marcus R.', professionality: 'Electrician',     hourlyRate: 60 },
-  { _id: 'example-pro-2', isExample: true, photo: '/showcase/pros/elena.svg', fullName: 'Elena V.',  professionality: 'Plumber',         hourlyRate: 65 },
-  { _id: 'example-pro-3', isExample: true, photo: '/showcase/pros/daniel.svg', fullName: 'Daniel K.', professionality: 'Carpenter',       hourlyRate: 55 },
-  { _id: 'example-pro-4', isExample: true, photo: '/showcase/pros/aisha.svg', fullName: 'Aisha B.',  professionality: 'HVAC Technician', hourlyRate: 58 },
-  { _id: 'example-pro-5', isExample: true, photo: '/showcase/pros/tom.svg', fullName: 'Tom W.',    professionality: 'Roofer',          hourlyRate: 50 },
+  { _id: 'example-pro-1', isExample: true, photo: '/showcase/pros/electrician.jpg', fullName: 'Marcus R.', professionality: 'Electrician',     hourlyRate: 60 },
+  { _id: 'example-pro-2', isExample: true, photo: '/showcase/pros/plumber.jpg', fullName: 'Elena V.',  professionality: 'Plumber',         hourlyRate: 65 },
+  { _id: 'example-pro-3', isExample: true, photo: '/showcase/pros/carpenter.jpg', fullName: 'Daniel K.', professionality: 'Carpenter',       hourlyRate: 55 },
+  { _id: 'example-pro-4', isExample: true, photo: '/showcase/pros/hvac.jpg', fullName: 'Aisha B.',  professionality: 'HVAC Technician', hourlyRate: 58 },
+  { _id: 'example-pro-5', isExample: true, photo: '/showcase/pros/roofer.jpg', fullName: 'Tom W.',    professionality: 'Roofer',          hourlyRate: 50 },
 ];
-
-// Real items first, then examples to fill up to `limit`
-export function withExamples(real, examples, limit) {
-  return [...real, ...examples].slice(0, limit);
-}
