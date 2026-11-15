@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Navbar from '../../components/Navbar';
 import useUIStore from '../../stores/uiStore';
 import { getPublicSites } from '../../api/public.js';
+import { getExampleProjects, withExamples } from '../../constants/showcaseExamples.js';
 
 // 6 cards = two full rows of 3 (or three rows of 2) — a symmetric grid at every width.
 // We fetch extra so projects with no open trade slot can be skipped without
@@ -26,7 +27,21 @@ function ProjectPreviewCard({ p, t, onClick }) {
       onClick={onClick}
       className="w-full bg-white/80 backdrop-blur-sm rounded-2xl shadow-sm hover:shadow-md transition-shadow overflow-hidden flex flex-col border border-amber-100 cursor-pointer"
     >
-      <img src={p.photo} alt={p.name} className="w-full h-36 object-cover" />
+      <div className="relative">
+        {p.photo ? (
+          <img src={p.photo} alt={p.name} className="w-full h-36 object-cover" />
+        ) : (
+          // Same placeholder as SiteCard when a project has no photo
+          <div className="w-full h-36 bg-gradient-to-br from-amber-50 to-sky-50 flex items-center justify-center text-4xl">
+            {p.type === 'residential' ? '🏠' : '🏢'}
+          </div>
+        )}
+        {p.isExample && (
+          <span className="absolute top-2 left-2 text-[10px] font-bold uppercase tracking-wide bg-white/90 text-slate-500 border border-slate-200 px-2 py-0.5 rounded-full shadow-sm">
+            {t.example}
+          </span>
+        )}
+      </div>
 
       <div className="p-4 flex flex-col flex-1">
         <div className="flex items-start justify-between gap-2 mb-2">
@@ -95,6 +110,7 @@ const content = {
     types:    { residential: 'Residential', commercial: 'Commercial' },
     tradesLabel: 'Trades needed',
     active:   'active',
+    example:  'Example',
     apply:    'Register to apply',
     skip:     'Register as a trade professional',
     back:     '← Back',
@@ -110,6 +126,7 @@ const content = {
     types:    { residential: 'Residencial', commercial: 'Comercial' },
     tradesLabel: 'Oficios necesarios',
     active:   'activo',
+    example:  'Ejemplo',
     apply:    'Regístrate para aplicar',
     skip:     'Registrarme como profesional',
     back:     '← Volver',
@@ -139,6 +156,8 @@ export default function TradeAreaPreview() {
         .filter((s) => s.openTrades.length > 0)
         .slice(0, LIMIT)))
       .catch(() => setProjects([]))
+      // Real projects first; example cards fill the remaining slots
+      .then(() => setProjects((real) => withExamples(real, getExampleProjects().map((e) => ({ ...e, openTrades: e.tradesNeeded })), LIMIT)))
       .finally(() => setLoading(false));
   }, []);
 

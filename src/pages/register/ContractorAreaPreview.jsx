@@ -5,6 +5,7 @@ import useUIStore from '../../stores/uiStore';
 import { getPublicTradePros } from '../../api/public.js';
 import GradeBadge from '../../components/shared/GradeBadge.jsx';
 import useTradeRate from '../../hooks/useTradeRate.js';
+import { EXAMPLE_PROS, withExamples } from '../../constants/showcaseExamples.js';
 
 const LIMIT = 5;
 
@@ -26,8 +27,16 @@ function ProPreviewCard({ pro, t, onClick }) {
           }
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-bold text-slate-800 text-base truncate">{pro.fullName}</p>
-          {pro.avgGrade
+          <p className="font-bold text-slate-800 text-base truncate flex items-center gap-2">
+            <span className="truncate">{pro.fullName}</span>
+            {pro.isExample && (
+              <span className="flex-shrink-0 text-[10px] font-bold uppercase tracking-wide bg-slate-50 text-slate-500 border border-slate-200 px-2 py-0.5 rounded-full">
+                {t.example}
+              </span>
+            )}
+          </p>
+          {/* Example pros never carry ratings — invented reviews must not be shown */}
+          {!pro.isExample && pro.avgGrade
             ? <div className="mt-0.5 mb-0.5"><GradeBadge avg={pro.avgGrade} count={pro.gradeCount ?? 0} /></div>
             : <p className="text-[10px] text-slate-300 italic mt-0.5">{t.noReviews}</p>
           }
@@ -72,6 +81,7 @@ const content = {
     subtitle: 'Rated, licensed professionals ready for your next project. Pick one to get started.',
     sample:   'Pros on TradeLink',
     noReviews:'New on TradeLink',
+    example:  'Example',
     noRate:   'No rate',
     typical:  'Typical',
     addressHidden: 'Address visible after booking',
@@ -88,6 +98,7 @@ const content = {
     subtitle: 'Profesionales calificados y con licencia listos para tu próximo proyecto. Elige uno para empezar.',
     sample:   'Profesionales en TradeLink',
     noReviews:'Nuevo en TradeLink',
+    example:  'Ejemplo',
     noRate:   'Sin tarifa',
     typical:  'Típica',
     addressHidden: 'Dirección visible tras reservar',
@@ -113,6 +124,8 @@ export default function ContractorAreaPreview() {
     getPublicTradePros({ limit: LIMIT, featured: 1 })
       .then((list) => setPros(list.slice(0, LIMIT)))
       .catch(() => setPros([]))
+      // Real pros first; example cards fill the remaining slots
+      .then(() => setPros((real) => withExamples(real, EXAMPLE_PROS, LIMIT)))
       .finally(() => setLoading(false));
   }, []);
 
