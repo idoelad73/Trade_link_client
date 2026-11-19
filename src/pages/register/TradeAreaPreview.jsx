@@ -138,7 +138,7 @@ export default function TradeAreaPreview() {
         <div className="absolute top-0 right-1/4 w-96 h-96 bg-yellow-200/40 rounded-full blur-3xl -z-10" />
         <div className="absolute bottom-0 left-1/4 w-80 h-80 bg-sky-200/40 rounded-full blur-3xl -z-10" />
 
-        <button onClick={() => navigate('/register')} className="text-sm font-semibold text-amber-600 hover:text-amber-500 transition mb-6">
+        <button onClick={() => navigate('/register')} className="text-[21px] font-semibold text-amber-600 hover:text-amber-500 transition mb-6">
           {t.back}
         </button>
 

@@ -156,7 +156,6 @@ export default function ProjectsShowcase() {
                       <h3 className="font-extrabold text-slate-800 text-base leading-tight mb-1 group-hover:text-sky-600 transition-colors">
                         {project.name}
                       </h3>
-                      <p className="text-xs text-slate-400 leading-relaxed">📍 {project.address}</p>
                     </div>
 
                     {/* Trades */}

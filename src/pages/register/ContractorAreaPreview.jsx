@@ -48,14 +48,6 @@ function ProPreviewCard({ pro, t, onClick }) {
             📊 {t.typical} ${typicalRate.rateLow}–{typicalRate.rateHigh}/hr
           </span>
         )}
-        <div className="ml-auto flex-shrink-0">
-          <button
-            onClick={(e) => { e.stopPropagation(); onClick(); }}
-            className="flex items-center gap-1.5 text-sm font-semibold text-orange-600 bg-orange-50 hover:bg-orange-100 border border-orange-200 px-4 py-2 rounded-xl transition active:scale-95"
-          >
-            📅 {t.hire}
-          </button>
-        </div>
       </div>
     </div>
   );
@@ -71,7 +63,6 @@ const content = {
     noRate:   'No rate',
     typical:  'Typical',
     addressHidden: 'Address visible after booking',
-    hire:     'Register to hire',
     skip:     'Register as a contractor',
     back:     '← Back',
     perks:    ['⭐ Verified ratings', '📄 License & insurance checked', '💳 Secure Stripe payments'],
@@ -86,7 +77,6 @@ const content = {
     noRate:   'Sin tarifa',
     typical:  'Típica',
     addressHidden: 'Dirección visible tras reservar',
-    hire:     'Regístrate para contratar',
     skip:     'Registrarme como contratista',
     back:     '← Volver',
     perks:    ['⭐ Calificaciones verificadas', '📄 Licencia y seguro revisados', '💳 Pagos seguros con Stripe'],
@@ -111,7 +101,7 @@ export default function ContractorAreaPreview() {
         <div className="absolute top-0 left-1/4 w-96 h-96 bg-sky-200/40 rounded-full blur-3xl -z-10" />
         <div className="absolute bottom-0 right-1/4 w-80 h-80 bg-yellow-200/40 rounded-full blur-3xl -z-10" />
 
-        <button onClick={() => navigate('/register')} className="text-sm font-semibold text-sky-600 hover:text-sky-500 transition mb-6">
+        <button onClick={() => navigate('/register')} className="text-[21px] font-semibold text-sky-600 hover:text-sky-500 transition mb-6">
           {t.back}
         </button>
 

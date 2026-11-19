@@ -36,7 +36,7 @@ export default function ForgotPasswordPage() {
           {/* Back */}
           <button
             onClick={() => navigate('/')}
-            className="flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-slate-600 mb-6 transition"
+            className="flex items-center gap-1.5 text-lg font-semibold text-slate-400 hover:text-slate-600 mb-6 transition"
           >
             ← Back to home
           </button>

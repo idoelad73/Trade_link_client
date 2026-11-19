@@ -8,6 +8,9 @@ import { registerContractor } from '../../api/auth.js';
 import { CONTRACTOR_EXPERTISE } from '../../constants/trades.js';
 import TermsCheckbox, { termsError, TERMS_VERSION } from '../../components/shared/TermsCheckbox.jsx';
 import api from '../../api/axios.js';
+import PasswordChecklist from '../../components/shared/PasswordChecklist.jsx';
+import PasswordInfoTip from '../../components/shared/PasswordInfoTip.jsx';
+import { isPasswordValid, passwordPolicyError } from '../../utils/passwordPolicy.js';
 
 const emailSchema = z.object({
   email:        z.string().email('Invalid email address'),
@@ -34,7 +37,6 @@ function AddressField({ onChange, inputCls, placeholder, required }) {
   const [items,   setItems]   = useState([]);
   const [busy,    setBusy]    = useState(false);
   const [hi,      setHi]      = useState(-1);
-  const [dropPos, setDropPos] = useState(null);
   const inputRef = useRef(null);
   const skipRef  = useRef(false);
 
@@ -56,10 +58,6 @@ function AddressField({ onChange, inputCls, placeholder, required }) {
           .filter(Boolean)
           .filter((a, i, arr) => arr.indexOf(a) === i);
         setItems(list); setHi(-1);
-        if (list.length && inputRef.current) {
-          const r = inputRef.current.getBoundingClientRect();
-          setDropPos({ top: r.bottom + 4, left: r.left, width: r.width });
-        }
       } catch { if (!cancelled) setItems([]); }
       finally  { if (!cancelled) setBusy(false); }
     }, 400);
@@ -117,15 +115,15 @@ function AddressField({ onChange, inputCls, placeholder, required }) {
         </p>
       )}
 
-      {items.length > 0 && dropPos && (
-        <ul style={{position:'fixed',top:dropPos.top,left:dropPos.left,width:dropPos.width,zIndex:9999,background:'#fff',border:'1px solid #e2e8f0',borderRadius:12,boxShadow:'0 8px 30px rgba(0,0,0,.12)',overflow:'hidden',fontSize:14,margin:0,padding:0,listStyle:'none'}}>
+      {items.length > 0 && (
+        <ul style={{position:'absolute',top:'calc(100% + 4px)',left:0,right:0,maxHeight:260,overflowY:'auto',zIndex:50,background:'#fff',border:'1px solid #e2e8f0',borderRadius:12,boxShadow:'0 8px 30px rgba(0,0,0,.12)',fontSize:14,margin:0,padding:0,listStyle:'none'}}>
           {items.map((addr, i) => (
             <li key={addr}
               onMouseDown={e => { e.preventDefault(); pick(addr); }}
               onMouseEnter={() => setHi(i)}
               style={{display:'flex',alignItems:'center',gap:8,padding:'10px 16px',cursor:'pointer',background:i===hi?'#fffbeb':'#fff',color:i===hi?'#92400e':'#334155',borderTop:i>0?'1px solid #f1f5f9':'none'}}>
               <span>📍</span>
-              <span style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{addr}</span>
+              <span style={{lineHeight:1.3,overflowWrap:'anywhere'}}>{addr}</span>
             </li>
           ))}
           <li style={{padding:'4px 16px',fontSize:10,color:'#94a3b8',borderTop:'1px solid #f1f5f9'}}>
@@ -258,6 +256,9 @@ export default function ContractorRegister() {
       return setError(emailValidation.error.errors[0].message);
     }
 
+    if (!isPasswordValid(form.password)) {
+      return setError(passwordPolicyError(lang));
+    }
     if (form.password !== form.confirmPassword) {
       return setError(t.errors.passwordMatch);
     }
@@ -302,7 +303,7 @@ export default function ContractorRegister() {
         <button
           type="button"
           onClick={() => navigate('/register/contractor-area')}
-          className="text-sm font-semibold text-amber-600 hover:text-amber-500 transition mb-6"
+          className="text-[21px] font-semibold text-amber-600 hover:text-amber-500 transition mb-6"
         >
           {lang === 'es' ? '← Volver' : '← Back'}
         </button>
@@ -369,7 +370,7 @@ export default function ContractorRegister() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className={labelCls}>{t.fields.password}</label>
+              <label className={labelCls}>{t.fields.password}<PasswordInfoTip lang={lang} /></label>
               <div className="relative">
                 <input
                   className={inputCls + ' pr-10'}
@@ -401,6 +402,7 @@ export default function ContractorRegister() {
               </div>
             </div>
           </div>
+          <PasswordChecklist password={form.password} lang={lang} />
 
           <div>
             <label className={labelCls}>{t.fields.address}</label>

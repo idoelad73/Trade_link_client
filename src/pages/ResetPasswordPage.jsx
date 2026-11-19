@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { resetPassword } from '../api/auth.js';
 import useUIStore from '../stores/uiStore.js';
+import PasswordChecklist from '../components/shared/PasswordChecklist.jsx';
+import PasswordInfoTip from '../components/shared/PasswordInfoTip.jsx';
+import { isPasswordValid, passwordPolicyError } from '../utils/passwordPolicy.js';
 
 export default function ResetPasswordPage() {
   const navigate = useNavigate();
@@ -41,7 +44,7 @@ export default function ResetPasswordPage() {
     e.preventDefault();
     setError('');
 
-    if (password.length < 8) return setError('Password must be at least 8 characters.');
+    if (!isPasswordValid(password)) return setError(passwordPolicyError('en'));
     if (password !== confirm)  return setError('Passwords do not match.');
 
     setLoading(true);
@@ -89,13 +92,13 @@ export default function ResetPasswordPage() {
             <>
               <h2 className="text-2xl font-extrabold text-slate-800 mb-1">Set new password</h2>
               <p className="text-sm text-slate-400 mb-7">
-                Choose a strong password of at least 8 characters.
+                Choose a password that meets all the requirements below.
               </p>
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">
-                    New Password
+                    New Password<PasswordInfoTip />
                   </label>
                   <div className="relative">
                     <input
@@ -133,12 +136,7 @@ export default function ResetPasswordPage() {
                   />
                 </div>
 
-                {/* Strength hint */}
-                {password.length > 0 && password.length < 8 && (
-                  <p className="text-xs text-amber-500">
-                    {8 - password.length} more character{8 - password.length !== 1 ? 's' : ''} needed
-                  </p>
-                )}
+                <PasswordChecklist password={password} />
 
                 {error && (
                   <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-600">

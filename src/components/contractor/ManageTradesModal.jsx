@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
-import { updateSite } from '../../api/contractor.js';
+import AddressField from '../shared/AddressField.jsx';
+import Swal from 'sweetalert2';
+import { updateSite, deleteSite, getSiteOpenItems } from '../../api/contractor.js';
 import useUIStore from '../../stores/uiStore.js';
 import { TRADE_PROFESSIONALITIES } from '../../constants/trades.js';
 import RateCommentModal from '../shared/RateCommentModal.jsx';
@@ -35,7 +37,7 @@ function formatDisplay(dateKey, lang) {
 const content = {
   en: {
     badge:       '🔧 Manage Trades',
-    title:       (name) => `Trades for "${name}"`,
+    title:       'Edit project',
     current:     'Current Trades',
     noCurrent:   'No trades assigned — project is inactive.',
     available:   'Add a Trade',
@@ -44,6 +46,34 @@ const content = {
     btn:         { save: 'Save Changes', saving: 'Saving…', cancel: 'Cancel' },
     error:       'Failed to save. Please try again.',
     manageBtn:   'Manage Trade',
+    projectName: 'Project Name',
+    del: {
+      title:     'Delete project',
+      hint:      'You\'ll see any open bookings or deposits before anything is deleted.',
+      btn:       'Delete project',
+      confirmT:  'Delete this project?',
+      confirmX:  (name) => `"${name}" will be removed permanently. This can't be undone.`,
+      yes:       'Yes, delete',
+      no:        'Cancel',
+      blockedT:  'Can\'t delete this project',
+      failed:    'Failed to delete the project. Please try again.',
+      openTitle: 'This project still has open items',
+      openText:  'Deleting will release the deposit holds and remove these bookings from the trade pros\' schedules:',
+      blockText: 'A trade pro is still owed money. Settle the items marked ⚠️ before deleting:',
+      settle:    'settle first',
+      deleteAll: 'Delete',
+      cancel:    'Cancel',
+      close:     'Close',
+    },
+    nameError:   'Project name is required.',
+    location:    'Location',
+    address:     'Street Address',
+    addressHint: 'Kept private — trade pros only see city and ZIP until they are booked.',
+    addressError:'Project street address is required.',
+    zip:         'ZIP Code',
+    city:        'City',
+    optional:    '(optional)',
+    zipError:    'Please enter a valid 5-digit US ZIP code.',
     budget: {
       title:      'Set Budget for',
       typeAmount: '💰 Total Amount',
@@ -82,7 +112,7 @@ const content = {
   },
   es: {
     badge:       '🔧 Gestionar Oficios',
-    title:       (name) => `Oficios para "${name}"`,
+    title:       'Editar proyecto',
     current:     'Oficios Actuales',
     noCurrent:   'Sin oficios asignados — la obra está inactiva.',
     available:   'Agregar un Oficio',
@@ -90,6 +120,34 @@ const content = {
     warn:        'Eliminar todos los oficios marcará esta obra como inactiva.',
     btn:         { save: 'Guardar Cambios', saving: 'Guardando…', cancel: 'Cancelar' },
     error:       'Error al guardar. Inténtalo de nuevo.',
+    projectName: 'Nombre del Proyecto',
+    del: {
+      title:     'Eliminar proyecto',
+      hint:      'Verás las reservas o depósitos pendientes antes de eliminar nada.',
+      btn:       'Eliminar proyecto',
+      confirmT:  '¿Eliminar este proyecto?',
+      confirmX:  (name) => `"${name}" se eliminará permanentemente. No se puede deshacer.`,
+      yes:       'Sí, eliminar',
+      no:        'Cancelar',
+      blockedT:  'No se puede eliminar este proyecto',
+      failed:    'Error al eliminar el proyecto. Inténtalo de nuevo.',
+      openTitle: 'Este proyecto aún tiene pendientes',
+      openText:  'Al eliminarlo se liberarán los depósitos retenidos y se quitarán estas reservas de las agendas de los profesionales:',
+      blockText: 'Aún se le debe dinero a un profesional. Resuelve los puntos marcados ⚠️ antes de eliminar:',
+      settle:    'resolver primero',
+      deleteAll: 'Eliminar',
+      cancel:    'Cancelar',
+      close:     'Cerrar',
+    },
+    nameError:   'El nombre del proyecto es obligatorio.',
+    location:    'Ubicación',
+    address:     'Dirección',
+    addressHint: 'Es privada — los profesionales solo ven la ciudad y el código postal hasta ser reservados.',
+    addressError:'La dirección del proyecto es obligatoria.',
+    zip:         'Código Postal (ZIP)',
+    city:        'Ciudad',
+    optional:    '(opcional)',
+    zipError:    'Ingresa un código postal (ZIP) válido de 5 dígitos.',
     manageBtn:   'Gestionar Oficio',
     budget: {
       title:      'Establecer Presupuesto para',
@@ -138,7 +196,7 @@ function BudgetBadge({ trade }) {
   return null;
 }
 
-export default function ManageTradesModal({ site, onClose, onUpdated }) {
+export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted }) {
   const lang = useUIStore((s) => s.lang);
   const t    = content[lang];
   const tb   = t.budget;
@@ -162,6 +220,15 @@ export default function ManageTradesModal({ site, onClose, onUpdated }) {
     }))
   );
   const [saving,  setSaving]  = useState(false);
+  const [openItems, setOpenItems] = useState(null); // { items, blocking } — open-items modal before delete
+  // Location — ZIP / city (older projects: ZIP read from the stored address)
+  const initialZip  = site.zip || site.address?.match(/\b\d{5}(?:-\d{4})?\b/)?.[0] || '';
+  const initialCity = site.city || '';
+  const [name, setName] = useState(site.name || '');
+  const initialAddress = site.address || '';
+  const [address, setAddress] = useState(initialAddress);
+  const [zip,  setZip]  = useState(initialZip);
+  const [city, setCity] = useState(initialCity);
   const [error,   setError]   = useState('');
 
   // Selected trade chip (click to select → orange)
@@ -375,16 +442,73 @@ export default function ManageTradesModal({ site, onClose, onUpdated }) {
 
   const handleSave = async () => {
     setError('');
+    const zipTrim  = zip.trim();
+    const cityTrim = city.trim();
+    const nameTrim    = name.trim();
+    if (!nameTrim) return setError(t.nameError);
+    const addressTrim = address.trim();
+    const locationChanged = zipTrim !== initialZip || cityTrim !== initialCity || addressTrim !== initialAddress;
+    if (locationChanged && !addressTrim) return setError(t.addressError);
+    if (locationChanged && !/^\d{5}(-\d{4})?$/.test(zipTrim)) return setError(t.zipError);
     setSaving(true);
     try {
-      const updated = await updateSite(site._id, { tradesNeeded: trades });
+      const updated = await updateSite(site._id, {
+        tradesNeeded: trades,
+        ...(nameTrim !== site.name && { name: nameTrim }),
+        ...(locationChanged && { address: addressTrim, zip: zipTrim, city: cityTrim }),
+      });
       onUpdated(updated);
       onClose();
-    } catch {
-      setError(t.error);
+    } catch (err) {
+      setError(err?.response?.data?.message || t.error);
     } finally {
       setSaving(false);
     }
+  };
+
+  // Delete — the server is asked what's still open on the project first.
+  // Nothing open → a plain confirmation. Open items → a list with Cancel / Delete
+  // (Delete releases deposit holds and removes bookings). Money still owed to a
+  // trade pro → the list with Close only.
+  const doDelete = async (force) => {
+    setError('');
+    setSaving(true);
+    try {
+      await deleteSite(site._id, { force });
+      setOpenItems(null);
+      onDeleted?.(site._id);
+      onClose();
+    } catch (err) {
+      const data = err?.response?.data;
+      if (err?.response?.status === 409 && data?.items) setOpenItems({ items: data.items, blocking: data.blocking, message: data.message });
+      else setError(data?.message || t.del.failed);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    setError('');
+    let open;
+    try {
+      open = await getSiteOpenItems(site._id);
+    } catch {
+      return setError(t.del.failed);
+    }
+    if (open.items.length) return setOpenItems(open);
+
+    const { isConfirmed } = await Swal.fire({
+      icon: 'warning',
+      title: t.del.confirmT,
+      text:  t.del.confirmX(site.name),
+      showCancelButton:   true,
+      confirmButtonText:  t.del.yes,
+      cancelButtonText:   t.del.no,
+      confirmButtonColor: '#dc2626',
+      focusCancel:        true,
+      customClass: { popup: 'rounded-3xl' },
+    });
+    if (isConfirmed) doDelete(false);
   };
 
   const dateCells = buildCalendar(dateViewYear, dateViewMonth);
@@ -392,6 +516,57 @@ export default function ManageTradesModal({ site, onClose, onUpdated }) {
 
   return (
     <>
+      {/* ── Open items before delete ─────────────────────────── */}
+      {openItems && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm"
+          onClick={(e) => e.target === e.currentTarget && !saving && setOpenItems(null)}>
+          <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden">
+            <div className="h-1.5 w-full bg-gradient-to-r from-red-400 to-amber-400" />
+            <div className="px-6 pt-5 pb-3">
+              <h3 className="text-base font-extrabold text-slate-800">⚠️ {t.del.openTitle}</h3>
+              <p className="text-xs text-slate-500 mt-1">{openItems.blocking ? t.del.blockText : t.del.openText}</p>
+            </div>
+            <ul className="px-6 pb-2 space-y-2 max-h-72 overflow-y-auto">
+              {/* Blocking items first — they explain why delete is disabled */}
+              {[...openItems.items].sort((a, b) => Number(!!b.blocking) - Number(!!a.blocking)).map((it, i) => (
+                <li key={i} className={`rounded-xl border px-3 py-2 text-sm ${it.blocking ? 'border-red-200 bg-red-50' : 'border-slate-100 bg-slate-50'}`}>
+                  <div className="flex items-start gap-2">
+                    <span>{it.blocking ? '⚠️' : it.kind === 'deposit' ? '💰' : it.kind === 'booking' ? '📅' : '📋'}</span>
+                    <div className="min-w-0">
+                      <p className={`font-semibold ${it.blocking ? 'text-red-700' : 'text-slate-700'}`}>{it.label}</p>
+                      {(it.detail || it.blocking) && (
+                        <p className="text-[11px] text-slate-400">
+                          {it.detail}{it.detail && it.blocking ? ' · ' : ''}{it.blocking ? t.del.settle : ''}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="px-6 py-4 flex gap-2">
+              {openItems.blocking ? (
+                <button onClick={() => setOpenItems(null)}
+                  className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-sm font-semibold transition">
+                  {t.del.close}
+                </button>
+              ) : (
+                <>
+                  <button onClick={() => setOpenItems(null)} disabled={saving}
+                    className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-sm font-semibold transition disabled:opacity-60">
+                    {t.del.cancel}
+                  </button>
+                  <button onClick={() => doDelete(true)} disabled={saving}
+                    className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-sm font-bold shadow transition disabled:opacity-60">
+                    {saving ? '…' : `🗑️ ${t.del.deleteAll}`}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Main modal ──────────────────────────────────────── */}
       <div
         className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm"
@@ -403,7 +578,7 @@ export default function ManageTradesModal({ site, onClose, onUpdated }) {
 
           <div className="flex items-center justify-between px-8 py-5 border-b border-slate-100 flex-shrink-0">
             <div>
-              <h2 className="text-lg font-extrabold text-slate-800 leading-tight">{t.title(site.name)}</h2>
+              <h2 className="text-lg font-extrabold text-slate-800 leading-tight">{t.title}</h2>
             </div>
             <button
               onClick={onClose}
@@ -412,6 +587,59 @@ export default function ManageTradesModal({ site, onClose, onUpdated }) {
           </div>
 
           <div className="overflow-y-auto px-8 py-6 flex-1 space-y-6">
+
+            {/* Project name */}
+            <div>
+              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">{t.projectName} <span className="text-red-400">*</span></label>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={120}
+                placeholder="Downtown Office Renovation"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-300 transition"
+              />
+            </div>
+
+            {/* Location — ZIP (required) + city (optional); the street address stays private */}
+            <div>
+              <p className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">📍 {t.location}</p>
+              <label className="block text-[11px] font-semibold text-slate-400 mb-1 uppercase tracking-wide">{t.address} <span className="text-red-400">*</span></label>
+              <AddressField
+                value={initialAddress}
+                onChange={setAddress}
+                onPick={({ zip: z, city: c }) => {
+                  if (z) setZip(z.slice(0, 10));
+                  if (c) setCity(c);
+                }}
+                placeholder="456 Oak Ave, Los Angeles, CA 90001"
+                inputCls="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-300 transition"
+              />
+              <p className="text-[11px] text-slate-400 mt-1 mb-3">🔒 {t.addressHint}</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-400 mb-1 uppercase tracking-wide">{t.zip} <span className="text-red-400">*</span></label>
+                  <input
+                    value={zip}
+                    onChange={(e) => setZip(e.target.value.replace(/[^\d-]/g, '').slice(0, 10))}
+                    placeholder="10001"
+                    inputMode="numeric"
+                    autoComplete="postal-code"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-300 transition"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-400 mb-1 uppercase tracking-wide">{t.city} <span className="normal-case font-normal">{t.optional}</span></label>
+                  <input
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    placeholder="New York"
+                    maxLength={100}
+                    autoComplete="address-level2"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-300 transition"
+                  />
+                </div>
+              </div>
+            </div>
 
             {/* Current trades */}
             <div>
@@ -509,6 +737,20 @@ export default function ManageTradesModal({ site, onClose, onUpdated }) {
             {error && (
               <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-600">{error}</div>
             )}
+
+            {/* Delete project */}
+            <div className="pt-4 border-t border-slate-100">
+              <p className="text-xs font-bold text-red-500 uppercase tracking-wide mb-1">{t.del.title}</p>
+              <p className="text-[11px] text-slate-400 mb-2">{t.del.hint}</p>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={saving}
+                className="px-4 py-2 rounded-xl border border-red-200 text-red-600 bg-red-50 hover:bg-red-100 text-sm font-semibold transition disabled:opacity-60"
+              >
+                🗑️ {t.del.btn}
+              </button>
+            </div>
           </div>
 
           <div className="px-8 py-5 border-t border-slate-100 flex gap-3 flex-shrink-0">

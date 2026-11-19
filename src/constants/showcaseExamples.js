@@ -8,7 +8,9 @@
 // shown to the public would be fake reviews (FTC rule, 2024). Example pros show
 // "New on TradeLink" exactly like a real pro without reviews.
 //
-// Names are generic and fictional — don't use real buildings, companies or people.
+// Project titles are "City · ZIP", like real projects shown to trade pros (the server
+// hides project names and street addresses — see server/utils/siteLocation.js).
+// Don't use real buildings, companies or people.
 // Project photos: client/public/showcase/ (free Unsplash photos, see CREDITS.md there).
 // Pro avatars: client/public/showcase/pros/*.jpg — work photos (tools, hands) with
 // no recognisable faces, so no real person is attached to a sample profile.
@@ -30,7 +32,7 @@ export function getExampleProjects() {
   return [
     {
       _id: 'example-project-1', isExample: true, photo: '/showcase/brownstone-kitchen.jpg', type: 'residential',
-      name: 'Brownstone Kitchen Remodel', createdAt: daysAgo(3),
+      name: 'Brooklyn · 11215', createdAt: daysAgo(3),
       tradesNeeded: [
         { name: 'Plumber',     assigned: false, requiredDate: inDays(9),  workers_no: 1 },
         { name: 'Tile Setter', assigned: false, requiredDate: inDays(14), workers_no: 1 },
@@ -38,7 +40,7 @@ export function getExampleProjects() {
     },
     {
       _id: 'example-project-2', isExample: true, photo: '/showcase/downtown-office.jpg', type: 'commercial',
-      name: 'Downtown Office Refresh', createdAt: daysAgo(5),
+      name: 'New York · 10004', createdAt: daysAgo(5),
       tradesNeeded: [
         { name: 'Painter',     assigned: false, requiredDate: inDays(12), workers_no: 3 },
         { name: 'Electrician', assigned: false, requiredDate: inDays(7),  workers_no: 2 },
@@ -46,7 +48,7 @@ export function getExampleProjects() {
     },
     {
       _id: 'example-project-3', isExample: true, photo: '/showcase/retail-store.jpg', type: 'commercial',
-      name: 'Retail Store Fit-Out', createdAt: daysAgo(2),
+      name: 'New York · 10012', createdAt: daysAgo(2),
       tradesNeeded: [
         { name: 'Carpenter',           assigned: false, requiredDate: inDays(10), workers_no: 2 },
         { name: 'Drywall / Plasterer', assigned: false, requiredDate: inDays(16), workers_no: 2 },
@@ -54,14 +56,14 @@ export function getExampleProjects() {
     },
     {
       _id: 'example-project-4', isExample: true, photo: '/showcase/family-home.jpg', type: 'residential',
-      name: 'Family Home Repaint', createdAt: daysAgo(6),
+      name: 'Queens · 11375', createdAt: daysAgo(6),
       tradesNeeded: [
         { name: 'Painter', assigned: false, requiredDate: inDays(11), workers_no: 2 },
       ],
     },
     {
       _id: 'example-project-5', isExample: true, photo: '/showcase/backyard-deck.jpg', type: 'residential',
-      name: 'Backyard & Deck Makeover', createdAt: daysAgo(4),
+      name: 'Staten Island · 10314', createdAt: daysAgo(4),
       tradesNeeded: [
         { name: 'Carpenter',  assigned: false, requiredDate: inDays(18), workers_no: 1 },
         { name: 'Landscaper', assigned: false, requiredDate: inDays(21), workers_no: 2 },
@@ -69,7 +71,7 @@ export function getExampleProjects() {
     },
     {
       _id: 'example-project-6', isExample: true, photo: '/showcase/restaurant.jpg', type: 'commercial',
-      name: 'Restaurant HVAC Upgrade', createdAt: daysAgo(1),
+      name: 'Brooklyn · 11211', createdAt: daysAgo(1),
       tradesNeeded: [
         { name: 'HVAC Technician', assigned: false, requiredDate: inDays(8),  workers_no: 2 },
         { name: 'Electrician',     assigned: false, requiredDate: inDays(8),  workers_no: 1 },

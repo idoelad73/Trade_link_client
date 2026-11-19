@@ -214,10 +214,10 @@ function SiteCard({ site, t, displayDist, selectedTrade, onSelectTrade, onFind, 
         <button
           type="button"
           onClick={() => onManageTrades(site)}
-          title="Manage Trades"
+          title="Edit project"
           className="absolute top-2 right-2 flex items-center gap-1 bg-white/90 hover:bg-white border border-slate-200 text-slate-600 hover:text-amber-600 text-xs font-semibold px-2.5 py-1 rounded-xl shadow-sm transition-all active:scale-95"
         >
-          ✏️ Trades
+          ✏️ Edit project
         </button>
         {/* Messages status — sits directly under the Trades button. Read-only
             audit trail of everything that happened on this project. */}
@@ -259,7 +259,20 @@ function SiteCard({ site, t, displayDist, selectedTrade, onSelectTrade, onFind, 
 
       <div className="p-4 flex flex-col flex-1">
         <div className="flex items-start justify-between gap-2 mb-2">
-          <h3 className="font-bold text-slate-800 text-sm leading-tight">{site.name}</h3>
+          <div className="min-w-0">
+            <h3 className="font-bold text-slate-800 text-sm leading-tight">{site.name}</h3>
+            {/* City · ZIP — older projects without a zip field fall back to the ZIP in their address */}
+            {(() => {
+              const zip  = site.zip || site.address?.match(/\b\d{5}(?:-\d{4})?\b/)?.[0] || '';
+              const city = site.city || '';
+              if (!zip && !city) return null;
+              return (
+                <p className="text-xs text-slate-400 mt-0.5 truncate">
+                  📍 {city}{city && zip ? ' · ' : ''}{zip && <span className="font-semibold text-slate-500">{zip}</span>}
+                </p>
+              );
+            })()}
+          </div>
           <span className={`flex-shrink-0 text-xs font-semibold px-2.5 py-0.5 rounded-full border capitalize ${
             site.type === 'residential' ? 'bg-sky-50 text-sky-600 border-sky-200' : 'bg-amber-50 text-amber-600 border-amber-200'
           }`}>
@@ -1195,6 +1208,7 @@ export default function ContractorDashboard() {
           site={manageSite}
           onClose={() => setManageSite(null)}
           onUpdated={handleTradesUpdated}
+          onDeleted={(id) => setSites((prev) => prev.filter((s) => s._id !== id))}
         />
       )}
       {photoSite && (

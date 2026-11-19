@@ -162,7 +162,7 @@ function TradeInfoTab({ trade, t, onSaved }) {
               : <span className="text-2xl">👤</span>}
           </div>
           <button type="button" onClick={() => photoInputRef.current.click()}
-            className="flex-1 rounded-xl border-2 border-dashed border-sky-200 hover:border-sky-400 bg-sky-50/50 px-4 py-3 text-sm text-sky-500 font-medium transition flex items-center gap-2">
+            className="flex-1 min-w-0 rounded-xl border-2 border-dashed border-sky-200 hover:border-sky-400 bg-sky-50/50 px-4 py-3 text-sm text-sky-500 font-medium transition flex items-center gap-2">
             <span>📷</span>
             <span className="truncate text-left">
               {photoFile ? photoFile.name : <span className="text-slate-400">{t.labels.photoHint}</span>}

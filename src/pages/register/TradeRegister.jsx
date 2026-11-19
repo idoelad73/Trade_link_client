@@ -8,6 +8,9 @@ import { registerTrade } from '../../api/auth.js';
 import { TRADE_PROFESSIONALITIES } from '../../constants/trades.js';
 import TermsCheckbox, { termsError, TERMS_VERSION } from '../../components/shared/TermsCheckbox.jsx';
 import api from '../../api/axios.js';
+import PasswordChecklist from '../../components/shared/PasswordChecklist.jsx';
+import PasswordInfoTip from '../../components/shared/PasswordInfoTip.jsx';
+import { isPasswordValid, passwordPolicyError } from '../../utils/passwordPolicy.js';
 
 const emailSchema = z.object({
   email:        z.string().email('Invalid email address'),
@@ -36,6 +39,10 @@ const content = {
       confirmPassword: 'Confirm Password',
       phone: 'Phone Number',
       professionality: 'Select your trade',
+      employmentType: 'Work type',
+      optional: '(optional)',
+      employmentPlaceholder: 'Select work type',
+      employmentOptions: { self_employed: 'Self-employed', subcontractor: 'Subcontractor' },
       address: 'Street Address',
       city: 'City',
       state: 'State',
@@ -73,7 +80,6 @@ const content = {
       holderType:   'Account Holder Type',
       holderTypes:  { individual: 'Individual', company: 'Company' },
       dob:          'Date of Birth',
-      ssnLast4:     'Last 4 digits of SSN',
       routing:      'Routing Number',
       account:      'Account Number',
       confirmAcct:  'Confirm Account Number',
@@ -85,7 +91,6 @@ const content = {
       mismatch:     'Account numbers do not match',
       stripeError:  'Bank account setup failed',
       dobRequired:  'Date of birth is required.',
-      ssnRequired:  'Please enter the last 4 digits of your SSN.',
       agreementRequired: 'Please agree to the Stripe Connected Account Agreement to continue.',
     },
     errors: {
@@ -112,6 +117,10 @@ const content = {
       confirmPassword: 'Confirmar Contraseña',
       phone: 'Número de Teléfono',
       professionality: 'Selecciona tu oficio',
+      employmentType: 'Tipo de trabajo',
+      optional: '(opcional)',
+      employmentPlaceholder: 'Selecciona el tipo de trabajo',
+      employmentOptions: { self_employed: 'Trabajador independiente', subcontractor: 'Subcontratista' },
       address: 'Calle / Dirección',
       city: 'Ciudad',
       state: 'Estado',
@@ -149,7 +158,6 @@ const content = {
       holderType:   'Tipo de Titular',
       holderTypes:  { individual: 'Personal', company: 'Empresa' },
       dob:          'Fecha de Nacimiento',
-      ssnLast4:     'Últimos 4 dígitos del SSN',
       routing:      'Número de Ruta',
       account:      'Número de Cuenta',
       confirmAcct:  'Confirmar Número de Cuenta',
@@ -161,7 +169,6 @@ const content = {
       mismatch:     'Los números de cuenta no coinciden',
       stripeError:  'La configuración de cuenta bancaria falló',
       dobRequired:  'La fecha de nacimiento es requerida.',
-      ssnRequired:  'Por favor ingresa los últimos 4 dígitos de tu SSN.',
       agreementRequired: 'Debes aceptar el Acuerdo de Cuenta Conectada de Stripe para continuar.',
     },
     errors: {
@@ -206,7 +213,6 @@ function AddressField({ onSelect, inputCls, placeholder, required }) {
   const [items,   setItems]   = useState([]);  // [{label, props}]
   const [busy,    setBusy]    = useState(false);
   const [hi,      setHi]      = useState(-1);
-  const [dropPos, setDropPos] = useState(null);
   const inputRef = useRef(null);
   const skipRef  = useRef(false);
 
@@ -227,10 +233,6 @@ function AddressField({ onSelect, inputCls, placeholder, required }) {
           .filter(x => x.label)
           .filter((x, i, arr) => arr.findIndex(y => y.label === x.label) === i);
         setItems(list); setHi(-1);
-        if (list.length && inputRef.current) {
-          const r = inputRef.current.getBoundingClientRect();
-          setDropPos({ top: r.bottom + 4, left: r.left, width: r.width });
-        }
       } catch { if (!cancelled) setItems([]); }
       finally  { if (!cancelled) setBusy(false); }
     }, 400);
@@ -294,15 +296,15 @@ function AddressField({ onSelect, inputCls, placeholder, required }) {
         </p>
       )}
 
-      {items.length > 0 && dropPos && (
-        <ul style={{position:'fixed',top:dropPos.top,left:dropPos.left,width:dropPos.width,zIndex:9999,background:'#fff',border:'1px solid #e2e8f0',borderRadius:12,boxShadow:'0 8px 30px rgba(0,0,0,.12)',overflow:'hidden',fontSize:14,margin:0,padding:0,listStyle:'none'}}>
+      {items.length > 0 && (
+        <ul style={{position:'absolute',top:'calc(100% + 4px)',left:0,right:0,maxHeight:260,overflowY:'auto',zIndex:50,background:'#fff',border:'1px solid #e2e8f0',borderRadius:12,boxShadow:'0 8px 30px rgba(0,0,0,.12)',fontSize:14,margin:0,padding:0,listStyle:'none'}}>
           {items.map((item, i) => (
             <li key={item.label}
               onMouseDown={e => { e.preventDefault(); pick(item); }}
               onMouseEnter={() => setHi(i)}
               style={{display:'flex',alignItems:'center',gap:8,padding:'10px 16px',cursor:'pointer',background:i===hi?'#f0f9ff':'#fff',color:i===hi?'#0369a1':'#334155',borderTop:i>0?'1px solid #f1f5f9':'none'}}>
               <span>📍</span>
-              <span style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{item.label}</span>
+              <span style={{lineHeight:1.3,overflowWrap:'anywhere'}}>{item.label}</span>
             </li>
           ))}
           <li style={{padding:'4px 16px',fontSize:10,color:'#94a3b8',borderTop:'1px solid #f1f5f9'}}>
@@ -369,7 +371,7 @@ export default function TradeRegister() {
 
   const [form, setForm] = useState({
     fullName: '', email: '', confirmEmail: '', password: '', confirmPassword: '',
-    phone: '', professionality: '', address: '',
+    phone: '', professionality: '', employmentType: '', address: '',
     city: '', state: '', zip: '',
     hourlyRate: '',
     locationConsent: false, latitude: null, longitude: null,
@@ -393,7 +395,6 @@ export default function TradeRegister() {
     holderName:    '',
     holderType:    'individual', // most tradespeople are sole proprietors
     dob:           '',           // YYYY-MM-DD from <input type="date">
-    ssnLast4:      '',           // last 4 digits — sent to server, never stored in DB
     routingNumber: '',
     accountNumber: '',
     confirmAcct:   '',
@@ -452,6 +453,9 @@ export default function TradeRegister() {
       return setError(emailValidation.error.errors[0].message);
     }
 
+    if (!isPasswordValid(form.password)) {
+      return setError(passwordPolicyError(lang));
+    }
     if (form.password !== form.confirmPassword) {
       return setError(t.errors.passwordMatch);
     }
@@ -463,9 +467,6 @@ export default function TradeRegister() {
       }
       if (!bankForm.dob) {
         return setError(t.bank.dobRequired);
-      }
-      if (bankForm.ssnLast4.length !== 4) {
-        return setError(t.bank.ssnRequired);
       }
       if (bankForm.routingNumber.length !== 9) {
         return setError('Routing number must be exactly 9 digits.');
@@ -499,7 +500,6 @@ export default function TradeRegister() {
       if (!skipBank) {
         fd.append('holderType', bankForm.holderType);
         fd.append('dob',        bankForm.dob);
-        fd.append('ssnLast4',   bankForm.ssnLast4);
       }
 
       // ── Tokenize bank account via Stripe.js (CDN) ───────────────────────
@@ -590,7 +590,7 @@ export default function TradeRegister() {
         <button
           type="button"
           onClick={() => navigate('/register/trade-area')}
-          className="text-sm font-semibold text-sky-600 hover:text-sky-500 transition mb-6"
+          className="text-[21px] font-semibold text-sky-600 hover:text-sky-500 transition mb-6"
         >
           {lang === 'es' ? '← Volver' : '← Back'}
         </button>
@@ -625,7 +625,7 @@ export default function TradeRegister() {
               <button
                 type="button"
                 onClick={() => document.getElementById('photoInput').click()}
-                className="flex-1 rounded-xl border-2 border-dashed border-sky-200 hover:border-sky-400 bg-sky-50/50 px-4 py-3 text-sm text-sky-500 font-medium transition flex items-center gap-2"
+                className="flex-1 min-w-0 rounded-xl border-2 border-dashed border-sky-200 hover:border-sky-400 bg-sky-50/50 px-4 py-3 text-sm text-sky-500 font-medium transition flex items-center gap-2"
               >
                 <span>📷</span>
                 <span className="truncate">
@@ -687,7 +687,7 @@ export default function TradeRegister() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className={labelCls}>{t.fields.password}</label>
+              <label className={labelCls}>{t.fields.password}<PasswordInfoTip lang={lang} /></label>
               <div className="relative">
                 <input
                   className={inputCls + ' pr-10'}
@@ -719,6 +719,7 @@ export default function TradeRegister() {
               </div>
             </div>
           </div>
+          <PasswordChecklist password={form.password} lang={lang} />
 
           {/* ── Professional ── */}
           <SectionHeader>{t.sections.professional}</SectionHeader>
@@ -729,6 +730,19 @@ export default function TradeRegister() {
               <option value="">{t.fields.professionality}</option>
               {TRADE_PROFESSIONALITIES.map((p) => (
                 <option key={p} value={p}>{p}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className={labelCls}>
+              {t.fields.employmentType}
+              <span className="ml-2 text-slate-400 font-normal normal-case">{t.fields.optional}</span>
+            </label>
+            <select className={inputCls} value={form.employmentType} onChange={set('employmentType')}>
+              <option value="">{t.fields.employmentPlaceholder}</option>
+              {Object.entries(t.fields.employmentOptions).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
               ))}
             </select>
           </div>
@@ -867,9 +881,9 @@ export default function TradeRegister() {
                 </div>
               </div>
 
-              {/* DOB + SSN last 4 */}
+              {/* Date of birth */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
+                <div className="sm:col-span-2">
                   <label className={labelCls}>{t.bank.dob}</label>
                   <input
                     className={inputCls}
@@ -877,18 +891,6 @@ export default function TradeRegister() {
                     value={bankForm.dob}
                     onChange={setBank('dob')}
                     max={new Date(new Date().setFullYear(new Date().getFullYear() - 18)).toISOString().slice(0, 10)}
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>{t.bank.ssnLast4}</label>
-                  <input
-                    className={inputCls}
-                    value={bankForm.ssnLast4}
-                    onChange={setBank('ssnLast4')}
-                    placeholder="1234"
-                    maxLength={4}
-                    inputMode="numeric"
-                    type="password"
                   />
                 </div>
               </div>
