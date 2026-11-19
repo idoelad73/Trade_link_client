@@ -531,7 +531,7 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
               {[...openItems.items].sort((a, b) => Number(!!b.blocking) - Number(!!a.blocking)).map((it, i) => (
                 <li key={i} className={`rounded-xl border px-3 py-2 text-sm ${it.blocking ? 'border-red-200 bg-red-50' : 'border-slate-100 bg-slate-50'}`}>
                   <div className="flex items-start gap-2">
-                    <span>{it.blocking ? '⚠️' : it.kind === 'deposit' ? '💰' : it.kind === 'booking' ? '📅' : '📋'}</span>
+                    <span>{it.blocking ? '⚠️' : (it.kind === 'deposit' || it.kind === 'deposit_refund') ? '💰' : it.kind === 'booking' ? '📅' : '📋'}</span>
                     <div className="min-w-0">
                       <p className={`font-semibold ${it.blocking ? 'text-red-700' : 'text-slate-700'}`}>{it.label}</p>
                       {(it.detail || it.blocking) && (

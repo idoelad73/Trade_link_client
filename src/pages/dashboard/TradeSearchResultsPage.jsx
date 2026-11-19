@@ -29,6 +29,7 @@ const content = {
     available: 'Available',
     openCal:   'Schedule',
     typical:   'Typical',
+    employment: { self_employed: 'Self-employed', subcontractor: 'Subcontractor' },
   },
   es: {
     back:      '← Volver a Proyectos',
@@ -40,6 +41,7 @@ const content = {
     available: 'Disponible',
     openCal:   'Agendar',
     typical:   'Típica',
+    employment: { self_employed: 'Independiente', subcontractor: 'Subcontratista' },
   },
 };
 
@@ -113,6 +115,11 @@ function ProCard({ pro, unit, t, siteName, tradeEntry = {}, typicalRate, slotsLe
         {typicalRate && (
           <span className="text-[11px] font-semibold text-sky-700 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-full whitespace-nowrap">
             📊 {t.typical} ${typicalRate.rateLow}–{typicalRate.rateHigh}/hr
+          </span>
+        )}
+        {t.employment[pro.employmentType] && (
+          <span className="text-[11px] font-semibold text-violet-700 bg-violet-50 border border-violet-200 px-2 py-0.5 rounded-full whitespace-nowrap">
+            {pro.employmentType === 'subcontractor' ? '🤝' : '🧾'} {t.employment[pro.employmentType]}
           </span>
         )}
         <div className="ml-auto flex-shrink-0 flex items-center gap-2">

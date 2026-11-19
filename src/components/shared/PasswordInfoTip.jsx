@@ -19,7 +19,7 @@ export default function PasswordInfoTip({ lang = 'en' }) {
         className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity absolute left-0 top-6 z-50 w-60 rounded-xl bg-slate-800 text-white text-xs font-normal px-3 py-2.5 shadow-xl"
       >
         <span className="block font-semibold mb-1">{title}</span>
-        {PASSWORD_RULES.map((r) => (
+        {PASSWORD_RULES.filter((r) => !r.onlyWhenBroken).map((r) => (
           <span key={r.key} className="block">• {r[lang] ?? r.en}</span>
         ))}
       </span>

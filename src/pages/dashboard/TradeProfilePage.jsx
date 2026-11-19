@@ -9,6 +9,8 @@ const DAY_FULL = {
   thursday:'Thursday', friday:'Friday', saturday:'Saturday', sunday:'Sunday',
 };
 
+const WORK_TYPES = { self_employed: '🧾 Self-employed', subcontractor: '🤝 Subcontractor' };
+
 function roundHalf(n) { return Math.round(n * 2) / 2; }
 
 function Stars({ avg, size = 16 }) {
@@ -99,9 +101,16 @@ export default function TradeProfilePage() {
                     : <span className="text-4xl">🔧</span>
                   }
                 </div>
-                <span className="mb-1 inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-amber-100 text-amber-700 border border-amber-200">
-                  🔧 {pro.professionality}
-                </span>
+                <div className="mb-1 flex flex-col items-end gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-amber-100 text-amber-700 border border-amber-200">
+                    🔧 {pro.professionality}
+                  </span>
+                  {WORK_TYPES[pro.employmentType] && (
+                    <span className="inline-flex items-center text-xs font-semibold px-3 py-1 rounded-full bg-violet-50 text-violet-700 border border-violet-200">
+                      {WORK_TYPES[pro.employmentType]}
+                    </span>
+                  )}
+                </div>
               </div>
 
               {/* Name + rating */}

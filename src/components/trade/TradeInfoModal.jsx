@@ -45,6 +45,7 @@ function TradeInfoTab({ trade, t, onSaved }) {
         phone:           trade.phone,
         address:         trade.address,
         professionality: trade.professionality,
+        employmentType:  trade.employmentType ?? '',
         hourlyRate:      trade.hourlyRate ?? '',
         locationConsent: trade.locationConsent ?? false,
       });
@@ -107,6 +108,7 @@ function TradeInfoTab({ trade, t, onSaved }) {
       <Field label={t.labels.email}   value={trade.email} />
       <Field label={t.labels.phone}   value={trade.phone} />
       <Field label={t.labels.trade}   value={trade.professionality} />
+      <Field label={t.labels.workType} value={t.workTypes[trade.employmentType] ?? '—'} />
       <Field label={t.labels.address} value={trade.address} />
       <div>
         <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-0.5">{t.labels.hourlyRate}</p>
@@ -197,6 +199,15 @@ function TradeInfoTab({ trade, t, onSaved }) {
         <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.trade}</label>
         <select className={inputCls} value={form.professionality} onChange={e => setForm(f => ({ ...f, professionality: e.target.value }))}>
           {TRADE_PROFESSIONALITIES.map(p => <option key={p} value={p}>{p}</option>)}
+        </select>
+      </div>
+      <div>
+        <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">
+          {t.labels.workType} <span className="normal-case font-normal text-slate-400">{t.labels.optional}</span>
+        </label>
+        <select className={inputCls} value={form.employmentType} onChange={e => setForm(f => ({ ...f, employmentType: e.target.value }))}>
+          <option value="">{t.labels.workTypeNone}</option>
+          {Object.entries(t.workTypes).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       </div>
 
@@ -421,7 +432,9 @@ const content = {
       photoHint: 'Click to change photo', docs: 'Documents', license: 'License',
       insurance: 'Insurance', cv: 'CV', since: 'Member Since', logins: 'Total Logins',
       location: 'Location Sharing', locOn: '📍 Enabled', locOff: 'Disabled',
+      workType: 'Work Type', optional: '(optional)', workTypeNone: 'Not specified',
     },
+    workTypes: { self_employed: 'Self-employed', subcontractor: 'Subcontractor' },
     btn: { update: 'Update Details', close: 'Close', save: 'Save Changes', saving: 'Saving…', cancel: 'Cancel' },
     error: 'Update failed. Please try again.',
   },
@@ -434,7 +447,9 @@ const content = {
       photoHint: 'Clic para cambiar foto', docs: 'Documentos', license: 'Licencia',
       insurance: 'Seguro', cv: 'CV', since: 'Miembro Desde', logins: 'Inicios de Sesión',
       location: 'Compartir Ubicación', locOn: '📍 Activado', locOff: 'Desactivado',
+      workType: 'Tipo de Trabajo', optional: '(opcional)', workTypeNone: 'Sin especificar',
     },
+    workTypes: { self_employed: 'Independiente', subcontractor: 'Subcontratista' },
     btn: { update: 'Actualizar Detalles', close: 'Cerrar', save: 'Guardar Cambios', saving: 'Guardando…', cancel: 'Cancelar' },
     error: 'Error al actualizar. Inténtalo de nuevo.',
   },

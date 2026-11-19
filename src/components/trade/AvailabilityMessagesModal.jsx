@@ -190,7 +190,8 @@ export default function AvailabilityMessagesModal({ onClose, onApproved, asPage 
                       {isApproval && <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-wide mb-0.5">{t.approvalBadge}</p>}
                       {isMyApply  && <p className="text-[10px] font-bold text-amber-600 uppercase tracking-wide mb-0.5">{t.appliedBadge}</p>}
                       <p className="font-extrabold text-slate-800 text-sm truncate">{msg.site?.name}</p>
-                      <p className="text-xs text-slate-400 truncate">📍 {msg.site?.address}</p>
+                      {/* The street address is only sent once the contractor has confirmed the booking */}
+                      {msg.site?.address && <p className="text-xs text-slate-400 truncate">📍 {msg.site.address}</p>}
                     </div>
                     <span className={`flex-shrink-0 text-xs font-semibold px-2.5 py-1 rounded-full border whitespace-nowrap ${
                       isApproval ? 'bg-green-100 text-green-600 border-green-200'

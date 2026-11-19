@@ -6,6 +6,8 @@ export default function PasswordChecklist({ password = '', lang = 'en' }) {
     <ul className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1" aria-label="Password requirements">
       {PASSWORD_RULES.map((r) => {
         const ok = r.test(password);
+        // e.g. the 72-character maximum: only worth showing once it is exceeded
+        if (r.onlyWhenBroken && ok) return null;
         return (
           <li key={r.key}
             className={`flex items-center gap-1.5 text-xs transition-colors ${ok ? 'text-emerald-600 font-semibold' : 'text-slate-400'}`}>
