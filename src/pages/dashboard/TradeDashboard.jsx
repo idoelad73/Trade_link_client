@@ -5,7 +5,6 @@ import useUIStore from '../../stores/uiStore.js';
 import { logout } from '../../api/auth.js';
 import Swal from 'sweetalert2';
 import { getMe, updateLocation, getPaymentApprovedCount, getApprovedOrderDates, getDepositedRequests, getGradableContractors, getPayoutBlocked } from '../../api/trade.js';
-import { completeOnboarding, startOnboarding } from '../../api/tradeStripe.js';
 import { toast } from '../../utils/toast.js';
 import TradeInfoModal from '../../components/trade/TradeInfoModal.jsx';
 import TradeSchedule from '../../components/trade/TradeSchedule.jsx';
@@ -13,7 +12,7 @@ import ContractorGradesListModal from '../../components/trade/ContractorGradesLi
 
 const content = {
   en: {
-    tabs: { info: 'Trade Info', schedule: 'Schedule', receipts: 'Receipts' },
+    tabs: { info: 'Trade Info', schedule: 'Schedule', wallet: 'Wallet', receipts: 'Receipts' },
     role:    'Trade Professional',
     logOut:  'Log Out',
     schedule: {
@@ -22,7 +21,7 @@ const content = {
     },
   },
   es: {
-    tabs: { info: 'Info del Profesional', schedule: 'Calendario', receipts: 'Recibos' },
+    tabs: { info: 'Info del Profesional', schedule: 'Calendario', wallet: 'Billetera', receipts: 'Recibos' },
     role:    'Profesional de Oficios',
     logOut:  'Cerrar Sesión',
     schedule: {
@@ -65,6 +64,7 @@ export default function TradeDashboard() {
   const NAV_ITEMS = [
     { id: 'info',     label: t.tabs.info,     icon: '👤', modal: true  },
     { id: 'schedule', label: t.tabs.schedule, icon: '📅', modal: false },
+    { id: 'wallet',   label: t.tabs.wallet,   icon: '💰', modal: false, route: '/dashboard/trade/wallet' },
     { id: 'receipts', label: t.tabs.receipts, icon: '🧾', modal: false, route: '/dashboard/trade/receipts' },
   ];
 
@@ -108,8 +108,8 @@ export default function TradeDashboard() {
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, []);
 
-  // ── Payout blocked on bank details → prompt the trade pro to fix it ───────
-  // Their work was approved and the money is owed, but Stripe can't pay them.
+  // ── Approved job money that couldn't reach the wallet → prompt to collect ──
+  // Their work was approved and the money is owed, but it isn't in their wallet yet.
   // Without this the failure is invisible on their side.
   useEffect(() => {
     getPayoutBlocked()
@@ -123,7 +123,7 @@ export default function TradeDashboard() {
 
         const { isConfirmed } = await Swal.fire({
           icon:  'warning',
-          title: 'Please check your bank account',
+          title: 'Payment waiting for you',
           html: `
             <p style="font-size:14px;color:#475569;line-height:1.6;margin-bottom:10px">
               ${info.reason ?? 'We could not send your payout.'}
@@ -135,58 +135,20 @@ export default function TradeDashboard() {
               <ul style="font-size:12px;color:#7f1d1d;padding-left:18px;margin:0">${jobList}</ul>
             </div>
             <p style="font-size:12px;color:#94a3b8;margin-top:10px">
-              Your money is safe and still owed to you. It will be released once your bank details are verified.
+              Your money is safe and still owed to you. Open your Wallet to collect it.
             </p>`,
           showCancelButton:   true,
-          confirmButtonText:  '🏦 Fix bank details',
+          confirmButtonText:  '💰 Open wallet',
           cancelButtonText:   'Later',
           confirmButtonColor: '#0ea5e9',
           cancelButtonColor:  '#94a3b8',
           customClass: { popup: 'rounded-3xl' },
         });
 
-        if (isConfirmed) {
-          try {
-            const { url } = await startOnboarding();
-            if (url) window.location.href = url;
-            else toast.error('Could not open bank verification. Please try again.');
-          } catch {
-            toast.error('Could not open bank verification. Please try again.');
-          }
-        }
+        // The wallet delivers owed money and pays out to the bank they enter there
+        if (isConfirmed) navigate('/dashboard/trade/wallet');
       })
       .catch(() => {});
-  }, []);
-
-  // ── Handle Stripe onboarding return ──────────────────────────────────────
-  useEffect(() => {
-    const stripeParam = searchParams.get('stripe');
-    if (!stripeParam) return;
-
-    // Clean the URL immediately
-    setSearchParams({});
-
-    if (stripeParam === 'return') {
-      // Stripe redirected back — check if KYC + bank verification completed
-      completeOnboarding()
-        .then(({ onboarded }) => {
-          if (onboarded) {
-            toast.success('🏦 Bank account verified! You\'re ready to receive payments.', { duration: 6000 });
-          } else {
-            toast.warning('⏳ Stripe is still verifying your account. You\'ll be notified when ready.', { duration: 6000 });
-          }
-        })
-        .catch(() => {});
-    }
-
-    if (stripeParam === 'refresh') {
-      // Onboarding link expired — generate a new one and redirect again
-      startOnboarding()
-        .then(({ url }) => { if (url) window.location.href = url; })
-        .catch(() => {
-          toast.error('Could not restart bank verification. Please try again later.');
-        });
-    }
   }, []);
 
   // Live location updates — every 60 s, only when the trade pro has consented

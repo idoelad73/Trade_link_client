@@ -278,8 +278,8 @@ export default function PaymentApprovalsPage() {
     } catch (err) {
       // 402 = hours exceeded deposit → need extra payment from contractor
       if (err.response?.status === 402 && err.response.data?.needsOverage) {
-        const { clientSecret, overageAmount, piId } = err.response.data;
-        setOverageModal({ clientSecret, overageAmount, piId, order });
+        const { clientSecret, overageAmount, piId, reason } = err.response.data;
+        setOverageModal({ clientSecret, overageAmount, piId, order, reason });
         return;
       }
       toast.error(t.piError);
@@ -409,12 +409,15 @@ export default function PaymentApprovalsPage() {
 
       </main>
 
-      {/* Overage payment modal — shown when work hours exceed the held deposit */}
+      {/* Payment modal — work exceeds the held deposit, or the deposit hold expired */}
       {overageModal && (
         <StripePaymentModal
           clientSecret={overageModal.clientSecret}
           amount={overageModal.overageAmount}
-          tradeName={`Extra charge — ${overageModal.order.trade_id?.professionality ?? 'Trade'}`}
+          // 'deposit_expired': the card hold lapsed (~7 days), so the full amount is charged now
+          tradeName={overageModal.reason === 'deposit_expired'
+            ? `Deposit expired — ${overageModal.order.trade_id?.professionality ?? 'Trade'}`
+            : `Extra charge — ${overageModal.order.trade_id?.professionality ?? 'Trade'}`}
           orderId={overageModal.order._id}
           isDeposit={false}
           onSuccess={handleOverageSuccess}

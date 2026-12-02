@@ -27,8 +27,6 @@ export const handlers = [
   http.get(`${API}/trade/gradable-contractors`,   () => HttpResponse.json({ contractors: [] })),
   http.get(`${API}/trade/payout-blocked`,         () => HttpResponse.json({ blocked: false })),
   http.patch(`${API}/trade/location`,             () => HttpResponse.json({ ok: true })),
-  http.post(`${API}/trade/stripe/onboard`,        () => HttpResponse.json({ url: 'https://connect.stripe.test/onboard' })),
-  http.post(`${API}/trade/stripe/onboard/complete`, () => HttpResponse.json({ onboarded: true })),
 
   // ── Contractor ──────────────────────────────────────────────────────────────
   http.get(`${API}/contractor/payment-approvals`, () => HttpResponse.json({ orders: [] })),

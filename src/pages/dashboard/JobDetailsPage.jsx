@@ -36,6 +36,7 @@ const content = {
     applyDupe:     (site) => `⚠️ You already applied for "${site}"`,
     applyAssigned: (site) => `🔒 "${site}" has already been filled`,
     applyError:    'Failed to send. Please try again.',
+    applyExpired:  "This job's date has already passed.",
   },
   es: {
     back:          '← Volver a Trabajos',
@@ -66,6 +67,7 @@ const content = {
     applyDupe:     (site) => `⚠️ Ya te postulaste para "${site}"`,
     applyAssigned: (site) => `🔒 "${site}" ya fue cubierto`,
     applyError:    'Error al enviar. Inténtalo de nuevo.',
+    applyExpired:  'La fecha de este trabajo ya pasó.',
   },
 };
 
@@ -169,6 +171,8 @@ export default function JobDetailsPage() {
         else if (data?.slotsFull) toast.error('All worker slots for this job are full.', { duration: 4000 });
         else if (data?.tooMany)   toast.error(`Only ${data.workersLeft} slot(s) remaining.`, { duration: 4000 });
         else                      toast.warning(t.applyDupe(job.name), { duration: 4000 });
+      } else if (err?.response?.status === 410) {
+        toast.error(t.applyExpired, { duration: 4000 });
       } else {
         toast.error(t.applyError, { duration: 4000 });
       }

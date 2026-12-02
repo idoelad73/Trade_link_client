@@ -40,6 +40,7 @@ import TradeReceiptsPage from '../pages/dashboard/TradeReceiptsPage';
 import TradeProfilePage from '../pages/dashboard/TradeProfilePage';
 import ContractorApplicationsPage from '../pages/dashboard/ContractorApplicationsPage';
 import TradeMessagesPage from '../pages/dashboard/TradeMessagesPage';
+import TradeWalletPage from '../pages/dashboard/TradeWalletPage';
 
 const router = createBrowserRouter(
   createRoutesFromElements(
@@ -71,6 +72,7 @@ const router = createBrowserRouter(
       <Route path="/dashboard/trade/payment-approved"                    element={<TradePaymentApprovedPage />} />
       <Route path="/dashboard/trade/contractor-reviews/:contractorId"   element={<ContractorReviewsPage />} />
       <Route path="/dashboard/trade/messages"                           element={<TradeMessagesPage />} />
+      <Route path="/dashboard/trade/wallet"                             element={<TradeWalletPage />} />
       <Route path="/dashboard/trade/receipts"                           element={<TradeReceiptsPage />} />
 
       {/* Auth — uncomment when pages are built */}

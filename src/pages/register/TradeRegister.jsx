@@ -29,7 +29,7 @@ const content = {
       professional: 'Professional Details',
       documents: 'Documents & Certifications',
       location: 'Location Sharing',
-      bank: 'Bank Account (Payouts)',
+      bank: 'Payments Wallet',
     },
     fields: {
       fullName: 'Full Name',
@@ -76,21 +76,10 @@ const content = {
     loginPrompt: 'Already have an account?',
     login: 'Sign in',
     bank: {
-      holderName:   'Account Holder Name',
-      holderType:   'Account Holder Type',
-      holderTypes:  { individual: 'Individual', company: 'Company' },
-      dob:          'Date of Birth',
-      routing:      'Routing Number',
-      account:      'Account Number',
-      confirmAcct:  'Confirm Account Number',
-      skip:         'Skip for now (connect bank later)',
-      tokenizing:   'Setting up payout account…',
-      secureNote:   '🔒 Bank numbers are tokenized by Stripe — your raw numbers never reach our server.',
-      tos:          'By connecting my bank account, I agree to the Stripe Connected Account Agreement and authorize TradeLink to create a payout account on my behalf.',
+      intro:        'Your job earnings collect in your TradeLink wallet. You add your bank account only when you cash out — no bank or SSN needed now.',
+      dob:          'Date of Birth (optional)',
+      tos:          'I agree to the Stripe Connected Account Agreement and authorize TradeLink to open a payment wallet for me with Stripe.',
       tosLink:      'Stripe Connected Account Agreement',
-      mismatch:     'Account numbers do not match',
-      stripeError:  'Bank account setup failed',
-      dobRequired:  'Date of birth is required.',
       agreementRequired: 'Please agree to the Stripe Connected Account Agreement to continue.',
     },
     errors: {
@@ -107,7 +96,7 @@ const content = {
       professional: 'Detalles Profesionales',
       documents: 'Documentos y Certificaciones',
       location: 'Compartir Ubicación',
-      bank: 'Cuenta Bancaria (Pagos)',
+      bank: 'Billetera de Pagos',
     },
     fields: {
       fullName: 'Nombre Completo',
@@ -154,21 +143,10 @@ const content = {
     loginPrompt: '¿Ya tienes cuenta?',
     login: 'Iniciar sesión',
     bank: {
-      holderName:   'Nombre del Titular',
-      holderType:   'Tipo de Titular',
-      holderTypes:  { individual: 'Personal', company: 'Empresa' },
-      dob:          'Fecha de Nacimiento',
-      routing:      'Número de Ruta',
-      account:      'Número de Cuenta',
-      confirmAcct:  'Confirmar Número de Cuenta',
-      skip:         'Omitir por ahora (conectar banco después)',
-      tokenizing:   'Configurando cuenta de pagos…',
-      secureNote:   '🔒 Los datos bancarios son tokenizados por Stripe y nunca llegan a nuestro servidor.',
-      tos:          'Al conectar mi cuenta bancaria, acepto el Acuerdo de Cuenta Conectada de Stripe y autorizo a TradeLink a crear una cuenta de pagos en mi nombre.',
+      intro:        'Tus ganancias se acumulan en tu billetera de TradeLink. Agregas tu cuenta bancaria solo al retirar — no necesitas banco ni SSN ahora.',
+      dob:          'Fecha de Nacimiento (opcional)',
+      tos:          'Acepto el Acuerdo de Cuenta Conectada de Stripe y autorizo a TradeLink a abrir una billetera de pagos para mí con Stripe.',
       tosLink:      'Acuerdo de Cuenta Conectada de Stripe',
-      mismatch:     'Los números de cuenta no coinciden',
-      stripeError:  'La configuración de cuenta bancaria falló',
-      dobRequired:  'La fecha de nacimiento es requerida.',
       agreementRequired: 'Debes aceptar el Acuerdo de Cuenta Conectada de Stripe para continuar.',
     },
     errors: {
@@ -389,23 +367,11 @@ export default function TradeRegister() {
   const [loading, setLoading]     = useState(false);
   const [photoPreview, setPhotoPreview] = useState(null);
 
-  // ── Bank account fields ───────────────────────────────────────────────────
-  const [skipBank,  setSkipBank]  = useState(false);
-  const [bankForm,  setBankForm]  = useState({
-    holderName:    '',
-    holderType:    'individual', // most tradespeople are sole proprietors
-    dob:           '',           // YYYY-MM-DD from <input type="date">
-    routingNumber: '',
-    accountNumber: '',
-    confirmAcct:   '',
-    agreedToTerms: false,
+  // ── Payments wallet (Stripe account opened at registration — no bank, no SSN) ──
+  const [walletForm, setWalletForm] = useState({
+    dob:           '',     // optional, YYYY-MM-DD from <input type="date">
+    agreedToTerms: false,  // Stripe Connected Account Agreement
   });
-  const setBank = (field) => (e) => {
-    // For numeric fields, strip any non-digit characters automatically
-    const numericFields = ['routingNumber', 'accountNumber', 'confirmAcct'];
-    const val = numericFields.includes(field) ? e.target.value.replace(/\D/g, '') : e.target.value;
-    setBankForm((b) => ({ ...b, [field]: val }));
-  };
 
   const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
@@ -460,23 +426,9 @@ export default function TradeRegister() {
       return setError(t.errors.passwordMatch);
     }
 
-    // Bank validation (only when not skipped)
-    if (!skipBank) {
-      if (!bankForm.agreedToTerms) {
-        return setError(t.bank.agreementRequired);
-      }
-      if (!bankForm.dob) {
-        return setError(t.bank.dobRequired);
-      }
-      if (bankForm.routingNumber.length !== 9) {
-        return setError('Routing number must be exactly 9 digits.');
-      }
-      if (bankForm.accountNumber.length < 4) {
-        return setError('Please enter a valid account number.');
-      }
-      if (bankForm.accountNumber !== bankForm.confirmAcct) {
-        return setError(t.bank.mismatch);
-      }
+    // Stripe's agreement is needed to open the payments wallet
+    if (!walletForm.agreedToTerms) {
+      return setError(t.bank.agreementRequired);
     }
 
     // Guarded here as well as via the disabled button — the button alone would
@@ -496,48 +448,14 @@ export default function TradeRegister() {
         if (v) fd.append(k, v);
       });
 
-      // ── KYC fields — sent to server (HTTPS), never stored in DB ──────────
-      if (!skipBank) {
-        fd.append('holderType', bankForm.holderType);
-        fd.append('dob',        bankForm.dob);
-      }
-
-      // ── Tokenize bank account via Stripe.js (CDN) ───────────────────────
-      // Raw routing/account numbers stay in the browser — only the btok_... token is sent
-      console.log('[Register] skipBank:', skipBank);
-      console.log('[Register] bankForm.routingNumber:', bankForm.routingNumber ? '✅ present' : '❌ empty');
-      console.log('[Register] bankForm.accountNumber:', bankForm.accountNumber ? '✅ present' : '❌ empty');
-
-      if (!skipBank && bankForm.routingNumber && bankForm.accountNumber) {
-        console.log('[Stripe.js] Tokenizing bank account...');
-        const stripe = window.Stripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY);
-        const { token, error: stripeErr } = await stripe.createToken('bank_account', {
-          country:              'US',
-          currency:             'usd',
-          routing_number:       bankForm.routingNumber,
-          account_number:       bankForm.accountNumber,
-          account_holder_name:  bankForm.holderName || form.fullName,
-          account_holder_type:  bankForm.holderType,
-        });
-
-        if (stripeErr) {
-          console.error('[Stripe.js] ❌ createToken error:', stripeErr.message);
-          setError(stripeErr.message ?? t.bank.stripeError);
-          setLoading(false);
-          return;
-        }
-
-        console.log('[Stripe.js] ✅ Bank token created:', token.id);
-        fd.append('bankToken', token.id);
-      } else {
-        console.log('[Register] Bank tokenization skipped');
-      }
+      // ── Payments wallet — the server opens the Stripe account (no bank, no SSN) ──
+      fd.append('stripeTosAccepted', 'true');
+      if (walletForm.dob) fd.append('dob', walletForm.dob);
 
       console.log('[Register] Sending registration request...');
       const data = await registerTrade(fd);
-      console.log('[Register] ✅ Registered — stripeAccountId set:', !!data.user?.stripeAccountId);
       setAuth(data);
-      // Custom accounts are verified in the background by Stripe — no redirect needed
+      // The wallet is ready — the bank account is asked for only at payout time
       navigate('/dashboard/trade');
     } catch (err) {
       if (err.response?.status === 409) {
@@ -826,145 +744,45 @@ export default function TradeRegister() {
             onChange={(f) => setFiles((prev) => ({ ...prev, cv: f }))}
           />
 
-          {/* ── Bank Account ── */}
+          {/* ── Payments wallet ── */}
           <SectionHeader>{t.sections.bank}</SectionHeader>
 
-          {/* Skip toggle */}
-          <button
-            type="button"
-            onClick={() => setSkipBank((v) => !v)}
-            className={`w-full flex items-center gap-3 rounded-2xl border-2 px-4 py-3 text-sm transition ${
-              skipBank
-                ? 'border-slate-200 bg-slate-50 text-slate-500'
-                : 'border-sky-200 bg-sky-50/50 text-sky-600'
-            }`}
-          >
-            <div className={`w-5 h-5 rounded border-2 flex items-center justify-center flex-shrink-0 ${
-              skipBank ? 'border-slate-300 bg-white' : 'border-sky-400 bg-sky-400'
-            }`}>
-              {!skipBank && <span className="text-white text-xs font-bold">✓</span>}
+          <div className="space-y-4 rounded-2xl border border-sky-100 bg-sky-50/30 p-4">
+            <p className="text-xs text-sky-800 leading-relaxed">💼 {t.bank.intro}</p>
+
+            <div>
+              <label className={labelCls}>{t.bank.dob}</label>
+              <input
+                className={inputCls}
+                type="date"
+                value={walletForm.dob}
+                onChange={(e) => setWalletForm((w) => ({ ...w, dob: e.target.value }))}
+                max={new Date(new Date().setFullYear(new Date().getFullYear() - 18)).toISOString().slice(0, 10)}
+              />
             </div>
-            <span className="font-medium">
-              {skipBank ? t.bank.skip : '🏦 Connect bank account for automatic payouts'}
-            </span>
-          </button>
 
-          {!skipBank && (
-            <div className="space-y-4 rounded-2xl border border-sky-100 bg-sky-50/30 p-4">
-
-              {/* Holder name + type */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className={labelCls}>{t.bank.holderName}</label>
-                  <input
-                    className={inputCls}
-                    value={bankForm.holderName}
-                    onChange={setBank('holderName')}
-                    placeholder={form.fullName || 'John Smith'}
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>{t.bank.holderType}</label>
-                  <select
-                    className={inputCls}
-                    value={bankForm.holderType}
-                    onChange={setBank('holderType')}
-                  >
-                    <option value="individual">{t.bank.holderTypes.individual}</option>
-                    <option value="company">{t.bank.holderTypes.company} ⚠️</option>
-                  </select>
-                  {bankForm.holderType === 'company' && (
-                    <p className="mt-1 text-[11px] text-amber-600 font-medium">
-                      ⚠️ Company accounts require additional verification (tax ID, owners, representative). Most tradespeople should choose Individual.
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Date of birth */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="sm:col-span-2">
-                  <label className={labelCls}>{t.bank.dob}</label>
-                  <input
-                    className={inputCls}
-                    type="date"
-                    value={bankForm.dob}
-                    onChange={setBank('dob')}
-                    max={new Date(new Date().setFullYear(new Date().getFullYear() - 18)).toISOString().slice(0, 10)}
-                  />
-                </div>
-              </div>
-
-              {/* Routing number */}
-              <div>
-                <label className={labelCls}>
-                  {t.bank.routing}
-                  <span className="ml-2 text-slate-400 font-normal text-xs">
-                    ({bankForm.routingNumber.length}/9 digits)
-                  </span>
-                </label>
-                <input
-                  className={inputCls}
-                  value={bankForm.routingNumber}
-                  onChange={setBank('routingNumber')}
-                  placeholder="110000000"
-                  maxLength={9}
-                  inputMode="numeric"
-                  pattern="\d{9}"
-                />
-              </div>
-
-              {/* Account number + confirm */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className={labelCls}>{t.bank.account}</label>
-                  <input
-                    className={inputCls}
-                    type="password"
-                    value={bankForm.accountNumber}
-                    onChange={setBank('accountNumber')}
-                    placeholder="••••••••••••"
-                    inputMode="numeric"
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>{t.bank.confirmAcct}</label>
-                  <input
-                    className={inputCls}
-                    type="password"
-                    value={bankForm.confirmAcct}
-                    onChange={setBank('confirmAcct')}
-                    placeholder="••••••••••••"
-                    inputMode="numeric"
-                  />
-                </div>
-              </div>
-
-              {/* Stripe ToS agreement — required by Stripe for Custom accounts */}
-              <label className="flex items-start gap-3 cursor-pointer group">
-                <input
-                  type="checkbox"
-                  checked={bankForm.agreedToTerms}
-                  onChange={(e) => setBankForm((b) => ({ ...b, agreedToTerms: e.target.checked }))}
-                  className="mt-0.5 w-4 h-4 rounded border-slate-300 text-sky-500 accent-sky-500 flex-shrink-0"
-                />
-                <span className="text-[11px] text-slate-500 leading-relaxed">
-                  {t.bank.tos.split(t.bank.tosLink)[0]}
-                  <a
-                    href="https://stripe.com/legal/connect-account"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-sky-500 underline hover:text-sky-700"
-                  >
-                    {t.bank.tosLink}
-                  </a>
-                  {t.bank.tos.split(t.bank.tosLink)[1]}
-                </span>
-              </label>
-
-              <p className="text-[11px] text-slate-400">{t.bank.secureNote}</p>
-            </div>
-          )}
+            {/* Stripe ToS agreement — required by Stripe to open the wallet account */}
+            <label className="flex items-start gap-3 cursor-pointer group">
+              <input
+                type="checkbox"
+                checked={walletForm.agreedToTerms}
+                onChange={(e) => setWalletForm((w) => ({ ...w, agreedToTerms: e.target.checked }))}
+                className="mt-0.5 w-4 h-4 rounded border-slate-300 text-sky-500 accent-sky-500 flex-shrink-0"
+              />
+              <span className="text-[11px] text-slate-500 leading-relaxed">
+                {t.bank.tos.split(t.bank.tosLink)[0]}
+                <a
+                  href="https://stripe.com/legal/connect-account"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sky-500 underline hover:text-sky-700"
+                >
+                  {t.bank.tosLink}
+                </a>
+                {t.bank.tos.split(t.bank.tosLink)[1]}
+              </span>
+            </label>
+          </div>
 
           {/* ── Location ── */}
           <SectionHeader>{t.sections.location}</SectionHeader>

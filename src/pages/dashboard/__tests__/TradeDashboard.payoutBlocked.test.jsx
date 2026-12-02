@@ -14,6 +14,10 @@ vi.mock('../../../components/trade/TradeSchedule.jsx', () => ({ default: () => <
 vi.mock('../../../components/trade/AvailabilityMessagesModal.jsx', () => ({ default: () => null }));
 vi.mock('../../../components/trade/ContractorGradesListModal.jsx', () => ({ default: () => null }));
 
+// Navigation is asserted through a spy — bank setup now opens an in-app page
+const navigateSpy = vi.fn();
+vi.mock('react-router-dom', async (orig) => ({ ...(await orig()), useNavigate: () => navigateSpy }));
+
 const { default: TradeDashboard } = await import('../TradeDashboard.jsx');
 
 const BLOCKED = {
@@ -35,6 +39,7 @@ const blockedWith = (payload) =>
 // object the assertions can read back.
 let locationStub;
 beforeEach(() => {
+  navigateSpy.mockReset();
   signInAsTrade();
   locationStub = { href: 'http://localhost:5173/dashboard/trade', assign: vi.fn() };
   Object.defineProperty(window, 'location', { value: locationStub, writable: true, configurable: true });
@@ -57,7 +62,7 @@ describe('TradeDashboard — blocked payout prompt', () => {
 
     const opts = swalCall();
     expect(opts.icon).toBe('warning');
-    expect(opts.title).toMatch(/check your bank account/i);
+    expect(opts.title).toMatch(/payment waiting/i);
     expect(opts.html).toContain('No bank account is attached');
     expect(opts.html).toContain('$480.50');
     expect(opts.html).toContain('Downtown Tower');
@@ -101,59 +106,24 @@ describe('TradeDashboard — blocked payout prompt', () => {
     expect(swalCall().html).toContain('We could not send your payout.');
   });
 
-  it('sends the trade pro to Stripe onboarding when they confirm', async () => {
+  it('opens the Wallet when they confirm — no redirect to Stripe', async () => {
     blockedWith(BLOCKED);
     confirmNext();
 
-    let onboardCalled = false;
-    server.use(http.post(`${API}/trade/stripe/onboard`, () => {
-      onboardCalled = true;
-      return HttpResponse.json({ url: 'https://connect.stripe.test/setup/abc' });
-    }));
-
     renderWithProviders(<TradeDashboard />);
 
-    await waitFor(() => expect(onboardCalled).toBe(true));
-    await waitFor(() => expect(locationStub.href).toBe('https://connect.stripe.test/setup/abc'));
+    await waitFor(() => expect(navigateSpy).toHaveBeenCalledWith('/dashboard/trade/wallet'));
+    expect(locationStub.href).toBe('http://localhost:5173/dashboard/trade');
   });
 
   it('does nothing when they dismiss the prompt', async () => {
     blockedWith(BLOCKED);   // swalFire defaults to dismissed
 
-    let onboardCalled = false;
-    server.use(http.post(`${API}/trade/stripe/onboard`, () => {
-      onboardCalled = true;
-      return HttpResponse.json({ url: 'https://connect.stripe.test/setup/abc' });
-    }));
-
     renderWithProviders(<TradeDashboard />);
 
     await waitFor(() => expect(swalFire).toHaveBeenCalled());
-    expect(onboardCalled).toBe(false);
+    expect(navigateSpy).not.toHaveBeenCalledWith('/dashboard/trade/wallet');
     expect(locationStub.href).toBe('http://localhost:5173/dashboard/trade');
-  });
-
-  it('warns instead of navigating when onboarding returns no url', async () => {
-    blockedWith(BLOCKED);
-    confirmNext();
-    server.use(http.post(`${API}/trade/stripe/onboard`, () => HttpResponse.json({})));
-
-    renderWithProviders(<TradeDashboard />);
-
-    await waitFor(() => expect(toastFire).toHaveBeenCalled());
-    expect(toastFire.mock.calls[0][0].title).toMatch(/could not open bank verification/i);
-    expect(locationStub.href).toBe('http://localhost:5173/dashboard/trade');
-  });
-
-  it('warns instead of crashing when onboarding fails outright', async () => {
-    blockedWith(BLOCKED);
-    confirmNext();
-    server.use(http.post(`${API}/trade/stripe/onboard`, () => new HttpResponse(null, { status: 500 })));
-
-    renderWithProviders(<TradeDashboard />);
-
-    await waitFor(() => expect(toastFire).toHaveBeenCalled());
-    expect(toastFire.mock.calls[0][0].title).toMatch(/could not open bank verification/i);
   });
 
   it('renders the dashboard normally when the payout check itself fails', async () => {
@@ -164,5 +134,14 @@ describe('TradeDashboard — blocked payout prompt', () => {
 
     await waitFor(() => expect(getByTestId('schedule')).toBeInTheDocument());
     expect(swalFire).not.toHaveBeenCalled();
+  });
+});
+
+describe('TradeDashboard — navbar', () => {
+  it('has a Wallet item that opens the wallet page', async () => {
+    const { findAllByRole } = renderWithProviders(<TradeDashboard />);
+    const [btn] = await findAllByRole('button', { name: /wallet/i });
+    btn.click();
+    expect(navigateSpy).toHaveBeenCalledWith('/dashboard/trade/wallet');
   });
 });

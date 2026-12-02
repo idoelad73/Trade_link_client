@@ -1,0 +1,318 @@
+import { useEffect, useState, useCallback } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import useUIStore from '../../stores/uiStore.js';
+import { getWallet } from '../../api/tradeWallet.js';
+import PayoutModal from '../../components/trade/PayoutModal.jsx';
+import VerifyIdentityCard from '../../components/trade/VerifyIdentityCard.jsx';
+
+// Trade pro wallet: job earnings (after TradeLink's commission) collect in the
+// pro's own Stripe account; "Payout" sends the available balance to their bank.
+const content = {
+  en: {
+    back:      '← Dashboard',
+    title:     'My Wallet',
+    subtitle:  'Your earnings from approved jobs, after TradeLink\'s commission.',
+    available: 'Available to pay out',
+    pending:   'Clearing',
+    onHold:    'Being collected',
+    earned:    'Total earned',
+    payout:    'Payout',
+    bankOnFile:(b) => `Pays to ${b.bankName ? b.bankName + ' ' : ''}••${b.last4}`,
+    noBank:    'You\'ll add your bank account when you pay out',
+    jobs:      'Jobs',
+    direct:    'Direct booking',
+    jobsEmpty: 'No paid jobs yet. Earnings appear here once a contractor approves your hours.',
+    cols:      { date: 'Date', project: 'Project', contractor: 'Contractor', hours: 'Hours', total: 'Job total', fee: 'Commission', amount: 'You earn', status: 'Status' },
+    status:    { in_wallet: 'In wallet', on_hold: 'Being collected', processing: 'Processing' },
+    partOwed:  (a) => `${a} still to come`,
+    unavailableTitle: 'We can\'t reach our payment provider right now',
+    unavailableText:  'Your balance can\'t be shown at the moment. Your money is safe — nothing has changed. Please try again in a few minutes.',
+    verifyDone:    'Thanks — your details were sent to Stripe. It can take a few minutes for Stripe to finish checking them.',
+    verifyExpired: 'That Stripe link expired before you finished. Press "Verify with Stripe" to get a new one.',
+    history:   'Payout history',
+    po:        { paid: 'Arrived', pending: 'On the way', in_transit: 'On the way', failed: 'Failed', canceled: 'Canceled' },
+    arrives:   'Arrives',
+    loadError: 'Could not load your wallet. Please try again.',
+    retry:     'Try again',
+    hrs:       'h',
+  },
+  es: {
+    back:      '← Panel',
+    title:     'Mi Billetera',
+    subtitle:  'Tus ganancias de trabajos aprobados, después de la comisión de TradeLink.',
+    available: 'Disponible para retirar',
+    pending:   'En proceso',
+    onHold:    'Por cobrar',
+    earned:    'Total ganado',
+    payout:    'Retirar',
+    bankOnFile:(b) => `Se paga a ${b.bankName ? b.bankName + ' ' : ''}••${b.last4}`,
+    noBank:    'Agregarás tu cuenta bancaria al retirar',
+    jobs:      'Trabajos',
+    direct:    'Reserva directa',
+    jobsEmpty: 'Aún no hay trabajos pagados. Las ganancias aparecen aquí cuando un contratista aprueba tus horas.',
+    cols:      { date: 'Fecha', project: 'Proyecto', contractor: 'Contratista', hours: 'Horas', total: 'Total', fee: 'Comisión', amount: 'Tú ganas', status: 'Estado' },
+    status:    { in_wallet: 'En billetera', on_hold: 'Por cobrar', processing: 'Procesando' },
+    partOwed:  (a) => `Faltan ${a}`,
+    unavailableTitle: 'No podemos conectar con nuestro proveedor de pagos en este momento',
+    unavailableText:  'Tu saldo no se puede mostrar ahora. Tu dinero está seguro — nada ha cambiado. Inténtalo de nuevo en unos minutos.',
+    verifyDone:    'Gracias — tus datos se enviaron a Stripe. Stripe puede tardar unos minutos en terminar de revisarlos.',
+    verifyExpired: 'Ese enlace de Stripe venció antes de terminar. Presiona "Verificar con Stripe" para obtener uno nuevo.',
+    history:   'Historial de retiros',
+    po:        { paid: 'Recibido', pending: 'En camino', in_transit: 'En camino', failed: 'Falló', canceled: 'Cancelado' },
+    arrives:   'Llega',
+    loadError: 'No se pudo cargar tu billetera. Inténtalo de nuevo.',
+    retry:     'Reintentar',
+    hrs:       'h',
+  },
+};
+
+const money = (n) => `$${Number(n ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+// null = the amount is UNKNOWN (payment provider unreachable) — never shown as $0.00
+const amountOrDash = (n) => (n == null ? '—' : money(n));
+const fmtDate = (d) => (d ? new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—');
+
+// A job paid only in part: some of "You earn" is in the wallet, the rest is still owed
+const partlyOwed = (j) => j.owed > 0 && j.owed < j.amount;
+
+const STATUS_STYLE = {
+  in_wallet:  'bg-emerald-50 text-emerald-700 border-emerald-200',
+  on_hold:    'bg-amber-50 text-amber-700 border-amber-200',
+  processing: 'bg-slate-50 text-slate-600 border-slate-200',
+};
+
+export default function TradeWalletPage() {
+  const navigate = useNavigate();
+  const lang     = useUIStore((s) => s.lang);
+  const t        = content[lang] ?? content.en;
+
+  const [wallet,    setWallet]    = useState(null);
+  const [loading,   setLoading]   = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [payoutOpen, setPayoutOpen] = useState(false);
+  // A payout was just refused because Stripe needs identity details
+  const [verifyNow, setVerifyNow] = useState(false);
+
+  // Back from Stripe's verification page: ?verify=done | expired. Read once,
+  // then removed from the address so a reload doesn't repeat the message.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [verifyReturn] = useState(() => searchParams.get('verify'));
+  useEffect(() => {
+    if (searchParams.has('verify')) setSearchParams({}, { replace: true });
+  }, [searchParams, setSearchParams]);
+
+  const load = useCallback(() => {
+    setLoading(true); setLoadError(false);
+    getWallet()
+      .then(setWallet)
+      .catch(() => setLoadError(true))
+      .finally(() => setLoading(false));
+  }, []);
+  useEffect(load, [load]);
+
+  // Also allowed while money is only clearing: the dialog then saves the bank
+  // …but not while the payment provider can't be reached: the balance is unknown
+  const canPayout = wallet && !wallet.stripeUnavailable && (wallet.available > 0 || wallet.onHold > 0 || wallet.pending > 0);
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-sky-50 via-yellow-50 to-amber-50 font-sans text-slate-800">
+      {/* Top bar */}
+      <div className="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-sky-100 shadow-sm px-4 sm:px-8 py-3 flex items-center gap-4">
+        <button onClick={() => navigate('/dashboard/trade')} className="flex items-center gap-2 text-sky-600 hover:text-sky-500 font-semibold text-sm transition">
+          {t.back}
+        </button>
+        <div className="h-5 w-px bg-slate-200" />
+        <div className="flex items-center gap-2">
+          <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-sky-400 to-amber-400 flex items-center justify-center shadow">
+            <span className="text-white font-bold text-xs">T</span>
+          </div>
+          <span className="text-base font-bold text-sky-600 tracking-tight hidden sm:block">TradeLink</span>
+        </div>
+      </div>
+
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+        <div>
+          <h1 className="text-2xl font-extrabold text-slate-800">💰 {t.title}</h1>
+          <p className="text-sm text-slate-500 mt-0.5">{t.subtitle}</p>
+        </div>
+
+        {loading ? (
+          <div className="flex justify-center py-20">
+            <div className="w-10 h-10 border-4 border-sky-200 border-t-sky-500 rounded-full animate-spin" />
+          </div>
+        ) : loadError ? (
+          <div className="bg-white rounded-3xl border border-red-100 p-8 text-center">
+            <p className="text-sm text-red-600 mb-4">{t.loadError}</p>
+            <button onClick={load} className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-sm font-semibold transition">{t.retry}</button>
+          </div>
+        ) : (
+          <>
+            {wallet.stripeUnavailable && (
+              <section role="alert" className="rounded-3xl border border-amber-300 bg-amber-50 px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center gap-3">
+                <div className="flex-1">
+                  <p className="text-sm font-extrabold text-amber-900">⚠️ {t.unavailableTitle}</p>
+                  <p className="text-xs text-amber-900/80 mt-0.5">{t.unavailableText}</p>
+                </div>
+                <button onClick={load} className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-white text-sm font-semibold transition">{t.retry}</button>
+              </section>
+            )}
+            {verifyReturn === 'done' && !wallet.verification?.required && (
+              <p role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-sm text-emerald-800">✓ {t.verifyDone}</p>
+            )}
+            {verifyReturn === 'expired' && (
+              <p role="status" className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-800">{t.verifyExpired}</p>
+            )}
+            {/* Identity details Stripe asks for before it pays out */}
+            <VerifyIdentityCard
+              key={verifyNow ? 'now' : 'idle'}
+              verification={wallet.verification}
+              force={verifyNow || verifyReturn === 'expired'}
+              startOpen={verifyNow}
+            />
+
+            {/* Balance card */}
+            <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-sky-500 via-sky-400 to-amber-400 text-white shadow-xl shadow-sky-200/60 p-6 sm:p-8">
+              <div className="absolute -top-16 -right-16 w-56 h-56 rounded-full bg-white/10" />
+              <div className="absolute -bottom-20 -left-10 w-56 h-56 rounded-full bg-white/10" />
+              <div className="relative flex flex-col sm:flex-row sm:items-end gap-6">
+                <div className="flex-1">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-white/80">{t.available}</p>
+                  <p className="text-4xl sm:text-5xl font-extrabold mt-1 tabular-nums" data-testid="wallet-available">{amountOrDash(wallet.available)}</p>
+                  {/* Bank unknown while the provider is unreachable — don't claim "no bank yet" */}
+                  {(wallet.bank || !wallet.stripeUnavailable) && (
+                    <p className="text-xs text-white/85 mt-2">
+                      🏦 {wallet.bank ? t.bankOnFile(wallet.bank) : t.noBank}
+                    </p>
+                  )}
+                </div>
+                <button
+                  onClick={() => setPayoutOpen(true)}
+                  disabled={!canPayout}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-white text-sky-600 font-extrabold shadow-lg hover:shadow-xl hover:-translate-y-0.5 active:scale-95 transition disabled:opacity-50 disabled:hover:translate-y-0 disabled:cursor-not-allowed"
+                >
+                  💸 {t.payout}
+                </button>
+              </div>
+              <div className="relative grid grid-cols-3 gap-3 mt-6">
+                {[
+                  { label: t.pending, value: wallet.pending },
+                  { label: t.onHold,  value: wallet.onHold },
+                  { label: t.earned,  value: wallet.earned },
+                ].map((s) => (
+                  <div key={s.label} className="rounded-2xl bg-white/15 backdrop-blur px-3 py-2.5">
+                    <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide leading-tight text-white/80 min-h-[2.5em] sm:min-h-0">{s.label}</p>
+                    <p className="text-base sm:text-lg font-extrabold tabular-nums">{amountOrDash(s.value)}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Jobs */}
+            <section className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
+              <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h2 className="text-sm font-bold text-slate-700 uppercase tracking-wide">{t.jobs}</h2>
+                <span className="text-xs text-slate-400">{wallet.jobs.length}</span>
+              </div>
+
+              {wallet.jobs.length === 0 ? (
+                <p className="px-6 py-10 text-sm text-slate-400 text-center">{t.jobsEmpty}</p>
+              ) : (
+                <>
+                  {/* Desktop table */}
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="text-left text-[11px] uppercase tracking-wide text-slate-400 bg-slate-50/70">
+                          <th className="px-6 py-3 font-semibold">{t.cols.date}</th>
+                          <th className="px-3 py-3 font-semibold">{t.cols.project}</th>
+                          <th className="px-3 py-3 font-semibold">{t.cols.contractor}</th>
+                          <th className="px-3 py-3 font-semibold text-right">{t.cols.hours}</th>
+                          <th className="px-3 py-3 font-semibold text-right">{t.cols.total}</th>
+                          <th className="px-3 py-3 font-semibold text-right">{t.cols.fee}</th>
+                          <th className="px-3 py-3 font-semibold text-right">{t.cols.amount}</th>
+                          <th className="px-6 py-3 font-semibold">{t.cols.status}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {wallet.jobs.map((j) => (
+                          <tr key={j._id} className="hover:bg-sky-50/40 transition">
+                            <td className="px-6 py-3.5 whitespace-nowrap text-slate-600">{fmtDate(j.date)}</td>
+                            <td className="px-3 py-3.5 font-semibold text-slate-800">{j.project ?? t.direct}</td>
+                            <td className="px-3 py-3.5 text-slate-500">{j.contractor}</td>
+                            <td className="px-3 py-3.5 text-right tabular-nums text-slate-500 whitespace-nowrap">{j.hours}{t.hrs}{j.workers > 1 ? ` × ${j.workers}` : ''}</td>
+                            <td className="px-3 py-3.5 text-right tabular-nums text-slate-500">{money(j.total)}</td>
+                            <td className="px-3 py-3.5 text-right tabular-nums text-slate-400">−{money(j.fee)}</td>
+                            <td className="px-3 py-3.5 text-right tabular-nums font-extrabold text-emerald-600">{money(j.amount)}</td>
+                            <td className="px-6 py-3.5">
+                              <span className={`inline-flex text-[11px] font-semibold px-2.5 py-1 rounded-full border whitespace-nowrap ${STATUS_STYLE[j.status]}`}>
+                                {t.status[j.status]}
+                              </span>
+                              {partlyOwed(j) && <p className="text-[11px] text-amber-700 mt-1 whitespace-nowrap">{t.partOwed(money(j.owed))}</p>}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Mobile cards */}
+                  <ul className="md:hidden divide-y divide-slate-100">
+                    {wallet.jobs.map((j) => (
+                      <li key={j._id} className="px-5 py-4">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-slate-800 truncate">{j.project ?? t.direct}</p>
+                            <p className="text-xs text-slate-400">{fmtDate(j.date)} · {j.contractor}</p>
+                          </div>
+                          <p className="font-extrabold text-emerald-600 tabular-nums whitespace-nowrap">{money(j.amount)}</p>
+                        </div>
+                        <div className="flex items-center justify-between mt-2">
+                          <p className="text-[11px] text-slate-400 tabular-nums">
+                            {j.hours}{t.hrs} · {money(j.total)} − {money(j.fee)}
+                          </p>
+                          <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${STATUS_STYLE[j.status]}`}>{t.status[j.status]}</span>
+                        </div>
+                        {partlyOwed(j) && <p className="text-[11px] text-amber-700 mt-1 text-right">{t.partOwed(money(j.owed))}</p>}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </section>
+
+            {/* Payout history */}
+            {wallet.payouts.length > 0 && (
+              <section className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
+                <div className="px-5 sm:px-6 py-4 border-b border-slate-100">
+                  <h2 className="text-sm font-bold text-slate-700 uppercase tracking-wide">{t.history}</h2>
+                </div>
+                <ul className="divide-y divide-slate-100">
+                  {wallet.payouts.map((p) => (
+                    <li key={p.id} className="px-5 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-700">{fmtDate(p.created)}</p>
+                        {p.arrivalDate && <p className="text-xs text-slate-400">{t.arrives} {fmtDate(p.arrivalDate)}</p>}
+                      </div>
+                      <div className="text-right">
+                        <p className="font-extrabold tabular-nums text-slate-800">{money(p.amount)}</p>
+                        <p className="text-[11px] text-slate-400">{t.po[p.status] ?? p.status}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </>
+        )}
+      </main>
+
+      {payoutOpen && wallet && (
+        <PayoutModal
+          wallet={wallet}
+          onClose={() => setPayoutOpen(false)}
+          onPaid={() => load()}
+          onVerify={() => { setPayoutOpen(false); setVerifyNow(true); window.scrollTo?.({ top: 0, behavior: 'smooth' }); }}
+        />
+      )}
+    </div>
+  );
+}
