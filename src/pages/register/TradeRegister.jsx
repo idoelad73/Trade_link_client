@@ -11,6 +11,10 @@ import api from '../../api/axios.js';
 import PasswordChecklist from '../../components/shared/PasswordChecklist.jsx';
 import PasswordInfoTip from '../../components/shared/PasswordInfoTip.jsx';
 import { isPasswordValid, passwordPolicyError } from '../../utils/passwordPolicy.js';
+import Tip, { InfoTip } from '../../components/shared/Tip.jsx';
+import Intro from '../../components/shared/Intro.jsx';
+
+const RequiredMark = () => <span className="text-red-500 ml-0.5" aria-hidden="true">*</span>;
 
 const emailSchema = z.object({
   email:        z.string().email('Invalid email address'),
@@ -41,13 +45,16 @@ const content = {
       professionality: 'Select your trade',
       employmentType: 'Work type',
       optional: '(optional)',
+      workTypeRequired: 'Please choose your work type.',
+      zipRequired: 'Please enter a 5-digit ZIP code.',
       employmentPlaceholder: 'Select work type',
       employmentOptions: { self_employed: 'Self-employed', subcontractor: 'Subcontractor' },
       address: 'Street Address',
       city: 'City',
       state: 'State',
       zip: 'ZIP Code',
-      hourlyRate: 'Hourly Rate (optional)',
+      hourlyRate: 'Hourly Rate',
+      rateRequired: 'Please enter your hourly rate (a number above $0).',
       photo: 'Profile Photo',
       licenseDoc: 'Trade License',
       insuranceDoc: 'Insurance Certificate',
@@ -87,6 +94,30 @@ const content = {
       emailMatch: 'Email addresses do not match',
       required: 'All fields are required',
     },
+    requiredNote: 'Fields marked * are required.',
+    intros: {
+      personal: 'Your name, contact details and login; contractors see your name and photo on your profile.',
+      professional: 'Tell contractors what you do, where you work and what you charge per hour.',
+      documents: 'Optional: upload your license, insurance and CV so contractors trust you faster.',
+      location: 'Optional: share your location so nearby contractors can find you in search.',
+    },
+    tips: {
+      back: 'Returns to the Professional Trade Area overview without saving this form.',
+      photo: 'A clear photo of your face helps contractors recognise and trust you.',
+      professionality: 'Pick your main trade; contractors search for trade pros by this.',
+      employmentType: 'Choose self-employed if you work for yourself, subcontractor if you work under another company.',
+      address: 'Start typing and pick a suggestion to fill in city, state and ZIP for you.',
+      hourlyRate: 'What you charge per hour; it sets your pay and the deposit contractors hold when they book you.',
+      licenseDoc: 'Upload a photo or PDF of your trade license, if you have one.',
+      insuranceDoc: 'Upload your liability insurance certificate, if you have one.',
+      cv: 'Upload a CV showing your past jobs and experience.',
+      stripe: 'Required: Stripe holds your earnings in a wallet until you cash out to your bank.',
+      location: 'Turn on to share your current location; you can turn it off later in your profile.',
+      allow: 'Lets your browser share your location with TradeLink.',
+      terms: 'You must accept the Terms of Use before the account can be created.',
+      submit: 'Creates your trade pro account and wallet, then opens your dashboard.',
+      signIn: 'Opens the trade pro sign-in window instead of creating a new account.',
+    },
   },
   es: {
     title: 'Registro de Profesional',
@@ -108,13 +139,16 @@ const content = {
       professionality: 'Selecciona tu oficio',
       employmentType: 'Tipo de trabajo',
       optional: '(opcional)',
+      workTypeRequired: 'Elige tu tipo de trabajo.',
+      zipRequired: 'Ingresa un código postal de 5 dígitos.',
       employmentPlaceholder: 'Selecciona el tipo de trabajo',
       employmentOptions: { self_employed: 'Trabajador independiente', subcontractor: 'Subcontratista' },
       address: 'Calle / Dirección',
       city: 'Ciudad',
       state: 'Estado',
       zip: 'Código Postal',
-      hourlyRate: 'Tarifa por Hora (opcional)',
+      hourlyRate: 'Tarifa por Hora',
+      rateRequired: 'Ingresa tu tarifa por hora (un número mayor que $0).',
       photo: 'Foto de Perfil',
       licenseDoc: 'Licencia Comercial',
       insuranceDoc: 'Certificado de Seguro',
@@ -154,6 +188,30 @@ const content = {
       emailMatch: 'Los correos electrónicos no coinciden',
       required: 'Todos los campos son obligatorios',
     },
+    requiredNote: 'Los campos marcados con * son obligatorios.',
+    intros: {
+      personal: 'Tu nombre, datos de contacto y acceso; los contratistas ven tu nombre y foto en tu perfil.',
+      professional: 'Cuéntales a los contratistas qué haces, dónde trabajas y cuánto cobras por hora.',
+      documents: 'Opcional: sube tu licencia, seguro y CV para que los contratistas confíen en ti antes.',
+      location: 'Opcional: comparte tu ubicación para que los contratistas cercanos te encuentren.',
+    },
+    tips: {
+      back: 'Vuelve a la presentación del Área de Profesionales sin guardar este formulario.',
+      photo: 'Una foto clara de tu cara ayuda a que los contratistas te reconozcan y confíen en ti.',
+      professionality: 'Elige tu oficio principal; los contratistas buscan profesionales por este dato.',
+      employmentType: 'Elige independiente si trabajas por tu cuenta, o subcontratista si trabajas para otra empresa.',
+      address: 'Empieza a escribir y elige una sugerencia para rellenar ciudad, estado y código postal.',
+      hourlyRate: 'Lo que cobras por hora; define tu pago y el depósito que retiene el contratista al contratarte.',
+      licenseDoc: 'Sube una foto o PDF de tu licencia de oficio, si la tienes.',
+      insuranceDoc: 'Sube tu certificado de seguro de responsabilidad, si lo tienes.',
+      cv: 'Sube un CV con tus trabajos anteriores y tu experiencia.',
+      stripe: 'Obligatorio: Stripe guarda tus ganancias en una billetera hasta que las retires a tu banco.',
+      location: 'Actívalo para compartir tu ubicación actual; puedes desactivarlo luego en tu perfil.',
+      allow: 'Permite que tu navegador comparta tu ubicación con TradeLink.',
+      terms: 'Debes aceptar los Términos de Uso antes de poder crear la cuenta.',
+      submit: 'Crea tu cuenta de profesional y tu billetera, y abre tu panel.',
+      signIn: 'Abre la ventana de inicio de sesión de profesional en lugar de crear una cuenta nueva.',
+    },
   },
 };
 
@@ -163,12 +221,15 @@ const inputCls =
 
 const labelCls = 'block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide';
 
-function SectionHeader({ children }) {
+function SectionHeader({ children, intro }) {
   return (
-    <div className="flex items-center gap-3 mb-5 mt-8 first:mt-0">
-      <div className="h-px flex-1 bg-gradient-to-r from-sky-200 to-transparent" />
-      <span className="text-sm font-bold text-sky-600 uppercase tracking-widest whitespace-nowrap">{children}</span>
-      <div className="h-px flex-1 bg-gradient-to-l from-amber-200 to-transparent" />
+    <div className="mb-5 mt-8 first:mt-0">
+      <div className="flex items-center gap-3">
+        <div className="h-px flex-1 bg-gradient-to-r from-sky-200 to-transparent" />
+        <span className="text-sm font-bold text-sky-600 uppercase tracking-widest whitespace-nowrap">{children}</span>
+        <div className="h-px flex-1 bg-gradient-to-l from-amber-200 to-transparent" />
+      </div>
+      <Intro tone="sky" className="text-center">{intro}</Intro>
     </div>
   );
 }
@@ -313,11 +374,11 @@ function usStateAbbr(name) {
   return STATE_MAP[name] || name;
 }
 
-function FileField({ label, hint, name, accept, onChange, value }) {
+function FileField({ label, hint, name, accept, onChange, value, tip }) {
   const inputRef = useRef();
   return (
     <div>
-      <label className={labelCls}>{label}</label>
+      <label className={labelCls}>{label}<InfoTip text={tip} /></label>
       <button
         type="button"
         onClick={() => inputRef.current.click()}
@@ -419,6 +480,19 @@ export default function TradeRegister() {
       return setError(emailValidation.error.errors[0].message);
     }
 
+    if (!form.employmentType) {
+      return setError(t.fields.workTypeRequired);
+    }
+    if (!/^\d{5}$/.test(form.zip)) {
+      return setError(t.fields.zipRequired);
+    }
+
+    // Hourly rate drives the booking deposit and the pay — required
+    const rate = Number(form.hourlyRate);
+    if (!form.hourlyRate || !Number.isFinite(rate) || rate <= 0 || rate > 1000) {
+      return setError(t.fields.rateRequired);
+    }
+
     if (!isPasswordValid(form.password)) {
       return setError(passwordPolicyError(lang));
     }
@@ -492,12 +566,14 @@ export default function TradeRegister() {
               >
                 {t.locationModal.decline}
               </button>
-              <button
-                onClick={handleLocationAllow}
-                className="flex-1 py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-sky-400 text-white font-semibold text-sm shadow hover:from-sky-400 transition"
-              >
-                {t.locationModal.allow}
-              </button>
+              <Tip text={t.tips.allow} className="flex-1">
+                <button
+                  onClick={handleLocationAllow}
+                  className="flex-1 py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-sky-400 text-white font-semibold text-sm shadow hover:from-sky-400 transition"
+                >
+                  {t.locationModal.allow}
+                </button>
+              </Tip>
             </div>
           </div>
         </div>
@@ -505,13 +581,15 @@ export default function TradeRegister() {
 
       <div className="max-w-2xl mx-auto px-6 py-12">
         {/* Back to the area preview page this form was opened from */}
-        <button
-          type="button"
-          onClick={() => navigate('/register/trade-area')}
-          className="text-[21px] font-semibold text-sky-600 hover:text-sky-500 transition mb-6"
-        >
-          {lang === 'es' ? '← Volver' : '← Back'}
-        </button>
+        <Tip text={t.tips.back}>
+          <button
+            type="button"
+            onClick={() => navigate('/register/trade-area')}
+            className="text-[21px] font-semibold text-sky-600 hover:text-sky-500 transition mb-6"
+          >
+            {lang === 'es' ? '← Volver' : '← Back'}
+          </button>
+        </Tip>
 
         {/* Header */}
         <div className="text-center mb-10">
@@ -528,12 +606,14 @@ export default function TradeRegister() {
 
         <form onSubmit={handleSubmit} className="bg-white/80 backdrop-blur-sm rounded-3xl shadow-lg border border-sky-100 p-8 space-y-5">
 
+          <p className="text-xs text-slate-400 text-right"><span className="text-red-500" aria-hidden="true">*</span> {t.requiredNote}</p>
+
           {/* ── Personal ── */}
-          <SectionHeader>{t.sections.personal}</SectionHeader>
+          <SectionHeader intro={t.intros.personal}>{t.sections.personal}</SectionHeader>
 
           {/* Profile photo */}
           <div>
-            <label className={labelCls}>{t.fields.photo}</label>
+            <label className={labelCls}>{t.fields.photo}<InfoTip text={t.tips.photo} /></label>
             <div className="flex items-center gap-4">
               <div className="w-16 h-16 rounded-2xl bg-sky-100 border-2 border-sky-200 overflow-hidden flex items-center justify-center flex-shrink-0">
                 {photoPreview
@@ -562,24 +642,24 @@ export default function TradeRegister() {
           </div>
 
           <div>
-            <label className={labelCls}>{t.fields.fullName}</label>
+            <label className={labelCls}>{t.fields.fullName}<RequiredMark /></label>
             <input className={inputCls} required value={form.fullName} onChange={set('fullName')} placeholder={t.placeholders.fullName} />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className={labelCls}>{t.fields.email}</label>
+              <label className={labelCls}>{t.fields.email}<RequiredMark /></label>
               <input className={inputCls} type="email" required value={form.email} onChange={set('email')} placeholder={t.placeholders.email} autoComplete="email" />
             </div>
             <div>
-              <label className={labelCls}>{t.fields.phone}</label>
+              <label className={labelCls}>{t.fields.phone}<RequiredMark /></label>
               <input className={inputCls} type="tel" required value={form.phone} onChange={set('phone')} placeholder={t.placeholders.phone} />
             </div>
           </div>
 
           {/* Confirm email — full width with live match indicator */}
           <div>
-            <label className={labelCls}>{t.fields.confirmEmail}</label>
+            <label className={labelCls}>{t.fields.confirmEmail}<RequiredMark /></label>
             <div className="relative">
               <input
                 className={inputCls + ' pr-10'}
@@ -605,7 +685,7 @@ export default function TradeRegister() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className={labelCls}>{t.fields.password}<PasswordInfoTip lang={lang} /></label>
+              <label className={labelCls}>{t.fields.password}<RequiredMark /><PasswordInfoTip lang={lang} /></label>
               <div className="relative">
                 <input
                   className={inputCls + ' pr-10'}
@@ -621,7 +701,7 @@ export default function TradeRegister() {
               </div>
             </div>
             <div>
-              <label className={labelCls}>{t.fields.confirmPassword}</label>
+              <label className={labelCls}>{t.fields.confirmPassword}<RequiredMark /></label>
               <div className="relative">
                 <input
                   className={inputCls + ' pr-10'}
@@ -640,10 +720,10 @@ export default function TradeRegister() {
           <PasswordChecklist password={form.password} lang={lang} />
 
           {/* ── Professional ── */}
-          <SectionHeader>{t.sections.professional}</SectionHeader>
+          <SectionHeader intro={t.intros.professional}>{t.sections.professional}</SectionHeader>
 
           <div>
-            <label className={labelCls}>{t.fields.professionality}</label>
+            <label className={labelCls}>{t.fields.professionality}<RequiredMark /><InfoTip text={t.tips.professionality} /></label>
             <select className={inputCls} required value={form.professionality} onChange={set('professionality')}>
               <option value="">{t.fields.professionality}</option>
               {TRADE_PROFESSIONALITIES.map((p) => (
@@ -654,10 +734,9 @@ export default function TradeRegister() {
 
           <div>
             <label className={labelCls}>
-              {t.fields.employmentType}
-              <span className="ml-2 text-slate-400 font-normal normal-case">{t.fields.optional}</span>
+              {t.fields.employmentType}<RequiredMark /><InfoTip text={t.tips.employmentType} />
             </label>
-            <select className={inputCls} value={form.employmentType} onChange={set('employmentType')}>
+            <select className={inputCls} required value={form.employmentType} onChange={set('employmentType')}>
               <option value="">{t.fields.employmentPlaceholder}</option>
               {Object.entries(t.fields.employmentOptions).map(([value, label]) => (
                 <option key={value} value={value}>{label}</option>
@@ -666,9 +745,8 @@ export default function TradeRegister() {
           </div>
 
           <div>
-            <label className={labelCls}>{t.fields.address}</label>
+            <label className={labelCls}>{t.fields.address} <span className="text-slate-400 font-normal normal-case">{t.fields.optional}</span><InfoTip text={t.tips.address} /></label>
             <AddressField
-              required
               inputCls={inputCls}
               placeholder={t.placeholders.address}
               onSelect={({ address, city, state, zip, lat, lng }) =>
@@ -687,28 +765,30 @@ export default function TradeRegister() {
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div className="col-span-2 sm:col-span-1">
-              <label className={labelCls}>{t.fields.city}</label>
-              <input className={inputCls} required value={form.city} onChange={set('city')} placeholder={t.placeholders.city} />
+              <label className={labelCls}>{t.fields.city} <span className="text-slate-400 font-normal normal-case">{t.fields.optional}</span></label>
+              <input className={inputCls} value={form.city} onChange={set('city')} placeholder={t.placeholders.city} />
             </div>
             <div>
-              <label className={labelCls}>{t.fields.state}</label>
-              <input className={inputCls} required value={form.state} onChange={set('state')} placeholder={t.placeholders.state} maxLength={2} style={{textTransform:'uppercase'}} />
+              <label className={labelCls}>{t.fields.state} <span className="text-slate-400 font-normal normal-case">{t.fields.optional}</span></label>
+              <input className={inputCls} value={form.state} onChange={set('state')} placeholder={t.placeholders.state} maxLength={2} style={{textTransform:'uppercase'}} />
             </div>
             <div>
-              <label className={labelCls}>{t.fields.zip}</label>
+              <label className={labelCls}>{t.fields.zip}<RequiredMark /></label>
               <input className={inputCls} required value={form.zip} onChange={(e) => setForm(f => ({...f, zip: e.target.value.replace(/\D/g,'')}))} placeholder={t.placeholders.zip} maxLength={5} inputMode="numeric" />
             </div>
           </div>
 
           <div>
-            <label className={labelCls}>{t.fields.hourlyRate}</label>
+            <label className={labelCls}>{t.fields.hourlyRate}<RequiredMark /><InfoTip text={t.tips.hourlyRate} /></label>
             <div className="relative">
               <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">$</span>
               <input
                 className={inputCls + ' pl-8'}
                 type="number"
-                min="0"
+                min="1"
+                max="1000"
                 step="0.01"
+                required
                 value={form.hourlyRate}
                 onChange={set('hourlyRate')}
                 placeholder="0.00"
@@ -717,11 +797,12 @@ export default function TradeRegister() {
           </div>
 
           {/* ── Documents ── */}
-          <SectionHeader>{t.sections.documents}</SectionHeader>
+          <SectionHeader intro={t.intros.documents}>{t.sections.documents}</SectionHeader>
 
           <FileField
             label={t.fields.licenseDoc}
             hint={t.fileHint}
+            tip={t.tips.licenseDoc}
             name="licenseDoc"
             accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
             value={files.licenseDoc}
@@ -730,6 +811,7 @@ export default function TradeRegister() {
           <FileField
             label={t.fields.insuranceDoc}
             hint={t.fileHint}
+            tip={t.tips.insuranceDoc}
             name="insuranceDoc"
             accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
             value={files.insuranceDoc}
@@ -738,6 +820,7 @@ export default function TradeRegister() {
           <FileField
             label={t.fields.cv}
             hint={t.fileHint}
+            tip={t.tips.cv}
             name="cv"
             accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
             value={files.cv}
@@ -780,13 +863,16 @@ export default function TradeRegister() {
                   {t.bank.tosLink}
                 </a>
                 {t.bank.tos.split(t.bank.tosLink)[1]}
+                <RequiredMark />
+                <InfoTip text={t.tips.stripe} />
               </span>
             </label>
           </div>
 
           {/* ── Location ── */}
-          <SectionHeader>{t.sections.location}</SectionHeader>
+          <SectionHeader intro={t.intros.location}>{t.sections.location}</SectionHeader>
 
+          <Tip text={t.tips.location} block>
           <button
             type="button"
             onClick={handleLocationToggle}
@@ -818,6 +904,7 @@ export default function TradeRegister() {
               }`} />
             </div>
           </button>
+          </Tip>
 
           {/* Location error */}
           {locationError && (
@@ -835,13 +922,15 @@ export default function TradeRegister() {
                 <p className="font-semibold">This email is already registered.</p>
                 <p className="mt-0.5 text-amber-600">
                   Already have an account?{' '}
-                  <button
-                    type="button"
-                    onClick={() => openModal('loginTrade')}
-                    className="font-bold underline hover:text-amber-800 transition-colors"
-                  >
-                    Sign in here
-                  </button>
+                  <Tip text={t.tips.signIn}>
+                    <button
+                      type="button"
+                      onClick={() => openModal('loginTrade')}
+                      className="font-bold underline hover:text-amber-800 transition-colors"
+                    >
+                      Sign in here
+                    </button>
+                  </Tip>
                 </p>
               </div>
             </div>
@@ -853,24 +942,30 @@ export default function TradeRegister() {
           )}
 
           {/* Terms of Use acceptance */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 flex items-start">
             <TermsCheckbox checked={acceptedTerms} onChange={setAcceptedTerms} accent="sky" />
+            <RequiredMark />
+            <InfoTip text={t.tips.terms} />
           </div>
 
           {/* Submit */}
-          <button
-            type="submit"
-            disabled={loading || !acceptedTerms}
-            className="w-full bg-gradient-to-r from-sky-500 to-amber-400 hover:from-sky-400 hover:to-amber-300 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-base py-4 rounded-2xl shadow-lg shadow-sky-200 transition-all duration-200 active:scale-[0.99] mt-2"
-          >
-            {loading ? t.submitting : t.submit}
-          </button>
+          <Tip text={t.tips.submit} block>
+            <button
+              type="submit"
+              disabled={loading || !acceptedTerms}
+              className="w-full bg-gradient-to-r from-sky-500 to-amber-400 hover:from-sky-400 hover:to-amber-300 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-base py-4 rounded-2xl shadow-lg shadow-sky-200 transition-all duration-200 active:scale-[0.99] mt-2"
+            >
+              {loading ? t.submitting : t.submit}
+            </button>
+          </Tip>
 
           <p className="text-center text-sm text-slate-400 pt-1">
             {t.loginPrompt}{' '}
-            <button type="button" onClick={() => openModal('loginTrade')} className="text-sky-500 font-semibold hover:underline">
-              {t.login}
-            </button>
+            <Tip text={t.tips.signIn}>
+              <button type="button" onClick={() => openModal('loginTrade')} className="text-sky-500 font-semibold hover:underline">
+                {t.login}
+              </button>
+            </Tip>
           </p>
         </form>
       </div>

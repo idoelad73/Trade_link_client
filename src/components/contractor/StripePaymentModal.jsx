@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { confirmDeposit } from '../../api/contractor.js';
+import Intro from '../shared/Intro.jsx';
+import Tip from '../shared/Tip.jsx';
 
 export default function StripePaymentModal({
   clientSecret,
@@ -102,6 +104,11 @@ export default function StripePaymentModal({
             <div className="min-w-0">
               <p className="text-white font-extrabold text-sm leading-none truncate">{tradeName}</p>
               <p className="text-emerald-100 text-xs mt-0.5 font-semibold">${amount?.toFixed(2)}</p>
+              <Intro tone="white">
+                {isDeposit
+                  ? 'Enter your card or wallet details to authorize a refundable hold — you are not charged yet.'
+                  : 'Enter your card or wallet details to pay this amount securely through Stripe.'}
+              </Intro>
             </div>
           </div>
           <button
@@ -133,6 +140,12 @@ export default function StripePaymentModal({
 
           {/* Pay button */}
           {ready && (
+            <Tip
+              text={isDeposit
+                ? 'Places a refundable hold for this amount on your card — it is not charged yet.'
+                : 'Charges this amount to the payment method entered above.'}
+              block
+            >
             <button
               type="submit"
               disabled={submitting}
@@ -148,6 +161,7 @@ export default function StripePaymentModal({
                   ? `🔒 Authorize Hold $${amount?.toFixed(2)}`
                   : `Pay $${amount?.toFixed(2)}`}
             </button>
+            </Tip>
           )}
 
           <p className="text-center text-[10px] text-slate-400 pb-1">

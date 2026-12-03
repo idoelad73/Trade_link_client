@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { forgotPassword } from '../api/auth.js';
+import Tip from '../components/shared/Tip.jsx';
 
 export default function ForgotPasswordPage() {
   const navigate = useNavigate();
@@ -34,12 +35,14 @@ export default function ForgotPasswordPage() {
 
         <div className="px-8 pt-7 pb-8">
           {/* Back */}
-          <button
-            onClick={() => navigate('/')}
-            className="flex items-center gap-1.5 text-lg font-semibold text-slate-400 hover:text-slate-600 mb-6 transition"
-          >
-            ← Back to home
-          </button>
+          <Tip text="Leaves this page without sending anything and returns to the home page." side="bottom">
+            <button
+              onClick={() => navigate('/')}
+              className="flex items-center gap-1.5 text-lg font-semibold text-slate-400 hover:text-slate-600 mb-6 transition"
+            >
+              ← Back to home
+            </button>
+          </Tip>
 
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-100 to-amber-100 flex items-center justify-center text-2xl mb-5">
             🔑
@@ -52,12 +55,14 @@ export default function ForgotPasswordPage() {
                 If an account with that email exists, we've sent a password reset link. Please check your inbox (and spam folder).
               </p>
               <p className="text-xs text-slate-400 mb-6">The link expires in 30 minutes.</p>
-              <button
-                onClick={() => navigate('/')}
-                className="w-full bg-gradient-to-r from-sky-500 to-sky-400 hover:from-sky-400 text-white font-semibold text-sm py-3.5 rounded-2xl shadow-lg shadow-sky-200 transition-all duration-200 active:scale-[0.99]"
-              >
-                Back to home
-              </button>
+              <Tip text="Returns to the home page; open the link in the email to set your new password." block>
+                <button
+                  onClick={() => navigate('/')}
+                  className="w-full bg-gradient-to-r from-sky-500 to-sky-400 hover:from-sky-400 text-white font-semibold text-sm py-3.5 rounded-2xl shadow-lg shadow-sky-200 transition-all duration-200 active:scale-[0.99]"
+                >
+                  Back to home
+                </button>
+              </Tip>
             </>
           ) : (
             <>
@@ -89,13 +94,15 @@ export default function ForgotPasswordPage() {
                   </div>
                 )}
 
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full bg-gradient-to-r from-sky-500 to-sky-400 hover:from-sky-400 disabled:opacity-60 text-white font-semibold text-sm py-3.5 rounded-2xl shadow-lg shadow-sky-200 transition-all duration-200 active:scale-[0.99] mt-1"
-                >
-                  {loading ? 'Sending…' : 'Send Reset Link'}
-                </button>
+                <Tip text="Emails a reset link to this address if it has a TradeLink account; it expires in 30 minutes." block>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full bg-gradient-to-r from-sky-500 to-sky-400 hover:from-sky-400 disabled:opacity-60 text-white font-semibold text-sm py-3.5 rounded-2xl shadow-lg shadow-sky-200 transition-all duration-200 active:scale-[0.99] mt-1"
+                  >
+                    {loading ? 'Sending…' : 'Send Reset Link'}
+                  </button>
+                </Tip>
               </form>
             </>
           )}

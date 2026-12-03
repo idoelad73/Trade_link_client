@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { getTradeProProfile } from '../../api/contractor.js';
+import Intro from '../shared/Intro.jsx';
+import Tip from '../shared/Tip.jsx';
 
 const DAYS = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'];
 const DAY_FULL = { monday:'Monday', tuesday:'Tuesday', wednesday:'Wednesday', thursday:'Thursday', friday:'Friday', saturday:'Saturday', sunday:'Sunday' };
@@ -174,9 +176,9 @@ export default function TradeFullInfoModal({ tradeId, onClose }) {
   }, [onClose]);
 
   const TABS = [
-    { id: 'info',   label: 'Trade Info',     icon: '👤' },
-    { id: 'hours',  label: 'Working Hours',  icon: '🕐' },
-    { id: 'photos', label: 'Photos',         icon: '📸' },
+    { id: 'info',   label: 'Trade Info',     icon: '👤', tip: 'Contact details, hourly rate, rating and documents on file.' },
+    { id: 'hours',  label: 'Working Hours',  icon: '🕐', tip: 'The days and hours this pro usually works each week.' },
+    { id: 'photos', label: 'Photos',         icon: '📸', tip: 'Photos of past work — tap one to see it full size.' },
   ];
 
   return (
@@ -195,6 +197,7 @@ export default function TradeFullInfoModal({ tradeId, onClose }) {
             <h2 className="text-xl font-extrabold text-slate-800">
               {loading ? 'Loading…' : pro?.fullName ?? 'Profile'}
             </h2>
+            <Intro tone="amber">Check this pro's details, weekly hours and past work before you book them.</Intro>
           </div>
           <button onClick={onClose}
             className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-700 transition text-lg">×</button>
@@ -202,8 +205,9 @@ export default function TradeFullInfoModal({ tradeId, onClose }) {
 
         {/* Tab bar */}
         <div className="flex gap-1 px-6 pb-3 flex-shrink-0 border-b border-slate-100">
-          {TABS.map(({ id, label, icon }) => (
-            <button key={id} onClick={() => setTab(id)}
+          {TABS.map(({ id, label, icon, tip }) => (
+            <Tip key={id} text={tip} side="bottom">
+            <button onClick={() => setTab(id)}
               className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
                 tab === id
                   ? 'bg-amber-100 text-amber-700 border border-amber-200'
@@ -212,6 +216,7 @@ export default function TradeFullInfoModal({ tradeId, onClose }) {
               <span>{icon}</span>
               <span className="hidden sm:inline">{label}</span>
             </button>
+            </Tip>
           ))}
         </div>
 

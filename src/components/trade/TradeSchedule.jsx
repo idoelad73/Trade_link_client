@@ -1,12 +1,15 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
-import { getMe, updateSchedule, findJobs, requestReschedule, removeBooking, getTradeChatBySite, uploadChatFile as tradeUploadChatFile, checkWorkLog, getDepositStatus, getScheduleBookings } from '../../api/trade.js';
+import { getMe, updateSchedule, findJobs, requestReschedule, removeBooking, getTradeChatBySite, getTradeDirectChat, uploadChatFile as tradeUploadChatFile, checkWorkLog, getDepositStatus, getScheduleBookings } from '../../api/trade.js';
 import useUIStore from '../../stores/uiStore.js';
 import useAuthStore from '../../stores/authStore.js';
 import { toast } from '../../utils/toast.js';
 import ChatPanel from '../shared/ChatPanel.jsx';
 import WorkingHoursModal from './WorkingHoursModal.jsx';
+import useLiveStore from '../../stores/liveStore.js';
+import Intro from '../shared/Intro.jsx';
+import Tip, { InfoTip } from '../shared/Tip.jsx';
 
 // ── Working-day helpers ────────────────────────────────────────────────────────
 const _hCache = {};
@@ -120,6 +123,21 @@ const content = {
     legendSelected: 'Selected',
     workingDays:    (n) => `${n} working day${n !== 1 ? 's' : ''}`,
     startAdjusted:  (d) => `⚠️ Non-working day — starts ${d}`,
+    guide: {
+      calendarIntro: 'Green days are open for work — tap a day to mark it off or back on, tap a booked day to see its jobs, then save.',
+      dayIntro:      'Each card is one job on this day — chat with the contractor, ask to move it, log your hours or remove it.',
+      siteType:      'Show only home jobs, only business jobs, or both.',
+      radius:        'Drag to set how far from your location the jobs can be.',
+      unit:          'Switch distances between miles and kilometres.',
+      rating:        'Hide jobs from contractors rated below this many stars; leave at Any to see all.',
+      findJob:       'Searches open jobs for your trade with these filters and opens the results.',
+      saveSchedule:  'Saves the days you marked as off so contractors do not book you on them.',
+      sendReschedule:'Sends the new date to the contractor; the job moves only if they accept.',
+      chat:          'Opens a chat with the contractor about this job.',
+      reschedule:    'Pick another day on the calendar and ask the contractor to move this job there.',
+      hours:         'Opens the timer to record the hours you work on this job and send them for approval.',
+      remove:        "Cancels your booking for this job on this day — you'll be asked to confirm.",
+    },
   },
   es: {
     legend:   { free: 'Disponible', busy: 'Libre no', booked: 'En obra', today: 'Hoy', approved: 'Horas Aprobadas' },
@@ -156,6 +174,21 @@ const content = {
     legendSelected: 'Seleccionado',
     workingDays:    (n) => `${n} día${n !== 1 ? 's' : ''} hábil${n !== 1 ? 'es' : ''}`,
     startAdjusted:  (d) => `⚠️ Día no hábil — comienza el ${d}`,
+    guide: {
+      calendarIntro: 'Los días verdes están libres — toca un día para marcarlo como no disponible o volver a activarlo, toca un día reservado para ver sus trabajos y luego guarda.',
+      dayIntro:      'Cada tarjeta es un trabajo de este día — chatea con el contratista, pide cambiar la fecha, registra tus horas o elimínalo.',
+      siteType:      'Muestra solo trabajos en casas, solo en negocios, o ambos.',
+      radius:        'Desliza para fijar qué tan lejos de tu ubicación pueden estar los trabajos.',
+      unit:          'Cambia las distancias entre millas y kilómetros.',
+      rating:        'Oculta trabajos de contratistas con menos estrellas que esta; deja Cualquiera para ver todos.',
+      findJob:       'Busca trabajos abiertos para tu oficio con estos filtros y abre los resultados.',
+      saveSchedule:  'Guarda los días que marcaste como no disponibles para que no te reserven en ellos.',
+      sendReschedule:'Envía la nueva fecha al contratista; el trabajo solo se mueve si la acepta.',
+      chat:          'Abre un chat con el contratista sobre este trabajo.',
+      reschedule:    'Elige otro día en el calendario y pide al contratista mover este trabajo a esa fecha.',
+      hours:         'Abre el temporizador para registrar las horas que trabajas y enviarlas para aprobación.',
+      remove:        'Cancela tu reserva para este trabajo en este día — se te pedirá confirmar.',
+    },
   },
 };
 
@@ -213,7 +246,8 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
   // than one entry per date (different sites/contractors, different workers).
   const [messageBookings, setMessageBookings] = useState([]);
 
-  // ── Fetch fresh bookings from server on mount ──────────────────────────────
+  const liveVersion = useLiveStore((s) => s.messagesVersion);   // bumps on every message change
+  // ── Fetch fresh bookings from server on mount (and on every message change) ──────────────────────────────
   useEffect(() => {
     getMe()
       .then((trade) => {
@@ -225,7 +259,7 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
     getScheduleBookings()
       .then(setMessageBookings)
       .catch(() => {/* calendar falls back to bookings-only display */});
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [liveVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Build a per-date map from LIVE bookings (handles both new { dates[], status } and legacy { date })
   const bookingDateMap = {};
@@ -593,7 +627,7 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
           {/* Project type — first filter */}
           <div>
             <div className="mb-3">
-              <h3 className="text-sm font-bold text-slate-700">{t.siteType.title}</h3>
+              <h3 className="text-sm font-bold text-slate-700">{t.siteType.title}<InfoTip text={t.guide.siteType} /></h3>
               <p className="text-xs text-slate-400 mt-0.5">{t.siteType.desc}</p>
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -620,7 +654,7 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
           <div>
             <div className="flex items-center justify-between mb-3">
               <div>
-                <h3 className="text-sm font-bold text-slate-700">{t.radius.title}</h3>
+                <h3 className="text-sm font-bold text-slate-700">{t.radius.title}<InfoTip text={t.guide.radius} /></h3>
                 <p className="text-xs text-slate-400 mt-0.5">{t.radius.desc}</p>
               </div>
               <div className="flex items-center gap-3">
@@ -633,6 +667,7 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
                     </button>
                   ))}
                 </div>
+                <InfoTip text={t.guide.unit} />
               </div>
             </div>
             <input type="range" min={5} max={200} step={5} value={distance} onChange={(e) => setDistance(Number(e.target.value))}
@@ -650,7 +685,7 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
           <div>
             <div className="flex items-center justify-between mb-3">
               <div>
-                <h3 className="text-sm font-bold text-slate-700">{t.rating.title}</h3>
+                <h3 className="text-sm font-bold text-slate-700">{t.rating.title}<InfoTip text={t.guide.rating} /></h3>
                 <p className="text-xs text-slate-400 mt-0.5">{t.rating.desc}</p>
               </div>
               <span className={`text-lg font-extrabold ${minGrade > 0 ? 'text-amber-500' : 'text-slate-400'}`}>
@@ -672,6 +707,7 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
             </div>
           </div>
 
+          <Tip text={t.guide.findJob} block>
           <button
             onClick={handleFindJobs}
             disabled={jobsLoading}
@@ -683,6 +719,7 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
               <><span className="text-lg sm:text-xl">🔍</span>{t.findJob}<span className="text-xs sm:text-sm font-normal opacity-80 hidden xs:inline sm:inline">{t.within} {displayDist}</span></>
             )}
           </button>
+          </Tip>
         </div>
 
         {/* Error banner (location / network error) — kept with the search panel
@@ -712,6 +749,7 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
             className="w-9 h-9 flex items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 disabled:opacity-30 disabled:cursor-not-allowed text-white font-bold text-lg transition"
           >›</button>
         </div>
+        <Intro tone="sky" className="px-4 sm:px-6 pb-1">{t.guide.calendarIntro}</Intro>
 
         <div className="flex items-center gap-3 px-3 sm:px-6 py-2 sm:py-3 border-b border-sky-50 bg-sky-50/40 overflow-x-auto scrollbar-none flex-nowrap">
           <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-emerald-400" /><span className="text-xs text-slate-500 font-medium">{t.legend.free}</span></div>
@@ -785,6 +823,7 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
                     <p className="flex-1 text-xs font-semibold text-violet-700">
                       Send request for <span className="font-extrabold">{rescheduleTargetBk.siteName}</span> on <span className="font-extrabold">{rescheduleNewKey}</span>?
                     </p>
+                    <Tip text={t.guide.sendReschedule}>
                     <button
                       onClick={handleRescheduleConfirm}
                       disabled={rescheduling}
@@ -792,6 +831,7 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
                     >
                       {rescheduling ? '…' : '✉️ Send'}
                     </button>
+                    </Tip>
                     <button
                       onClick={() => { setRescheduleMode(false); setRescheduleSiteKey(null); setRescheduleNewKey(null); }}
                       className="text-xs font-bold px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-500 transition"
@@ -820,6 +860,7 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
                       {bookingsAtDate.length} {bookingsAtDate.length === 1 ? 'job' : 'jobs'} ·{' '}
                       {bookingsAtDate.reduce((sum, b) => sum + (b.workers_no ?? 1), 0)} 👷 total
                     </p>
+                    <Intro tone="white">{t.guide.dayIntro}</Intro>
                   </div>
                   <button
                     onClick={closeDay}
@@ -861,9 +902,13 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
                     };
 
                     const handleRowChat = async () => {
-                      if (!bk.siteId) { toast.warning('No site ID on this booking'); return; }
+                      // Quick-search (direct) bookings have no project — they use the
+                      // direct chat with this contractor instead of a project chat
+                      if (!bk.siteId && !bk.contractorId) { toast.warning('This booking has no contractor to chat with'); return; }
                       try {
-                        const result = await getTradeChatBySite(String(bk.siteId));
+                        const result = bk.siteId
+                          ? await getTradeChatBySite(String(bk.siteId))
+                          : await getTradeDirectChat(String(bk.contractorId));
                         setChatHistory(result?.chat?.messages ?? []);
                         setChatContractorId(String(result?.contractorId ?? ''));
                       } catch (err) {
@@ -935,9 +980,10 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
 
                         {/* Actions — labelled, not bare icons, so each one is self-explanatory */}
                         <div className="grid grid-cols-4 border-t border-slate-100 divide-x divide-slate-100">
+                          <Tip text={t.guide.chat} block className="[&>button]:flex-1">
                           <button
                             onClick={handleRowChat}
-                            title="Open chat"
+                            aria-label="Open chat"
                             className="flex flex-col items-center gap-1 py-2.5 text-violet-600 hover:bg-violet-50 transition active:scale-95"
                           >
                             <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -945,10 +991,12 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
                             </svg>
                             <span className="text-[10px] font-bold">Chat</span>
                           </button>
+                          </Tip>
 
+                          <Tip text={t.guide.reschedule} block className="[&>button]:flex-1">
                           <button
                             onClick={() => { setRescheduleMode(true); setRescheduleSiteKey(bkKey); setRescheduleNewKey(null); }}
-                            title="Update schedule"
+                            aria-label="Update schedule"
                             className="flex flex-col items-center gap-1 py-2.5 text-sky-600 hover:bg-sky-50 transition active:scale-95"
                           >
                             <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -956,14 +1004,16 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
                             </svg>
                             <span className="text-[10px] font-bold">Reschedule</span>
                           </button>
+                          </Tip>
 
                           {/* Working hours — a missing deposit keeps this clickable (not greyed
                               out) so tapping it explains why via a popup; only approved /
                               pending_submission / checking states hard-disable it. */}
+                          <Tip text={t.guide.hours} block className="[&>button]:flex-1">
                           <button
                             onClick={handleClockClick}
                             disabled={isDisabled || status.checking}
-                            title={clockTitle}
+                            aria-label={clockTitle}
                             className={`relative flex flex-col items-center gap-1 py-2.5 transition active:scale-95 ${
                               isDisabled || status.checking
                                 ? 'text-slate-300 cursor-not-allowed'
@@ -984,11 +1034,13 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
                             )}
                             <span className="text-[10px] font-bold">{isActive ? 'Running' : 'Hours'}</span>
                           </button>
+                          </Tip>
 
+                          <Tip text={t.guide.remove} block className="[&>button]:flex-1">
                           <button
                             onClick={handleRowDelete}
                             disabled={deletingKey === bkKey}
-                            title="Remove booking"
+                            aria-label="Remove booking"
                             className="flex flex-col items-center gap-1 py-2.5 text-slate-400 hover:text-red-500 hover:bg-red-50 transition active:scale-95 disabled:opacity-40"
                           >
                             {deletingKey === bkKey ? (
@@ -1000,6 +1052,7 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
                             )}
                             <span className="text-[10px] font-bold">Remove</span>
                           </button>
+                          </Tip>
                         </div>
                       </div>
                     );
@@ -1022,10 +1075,12 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
 
         <div className="px-6 pb-5">
           {dirty || saved ? (
+            <Tip text={t.guide.saveSchedule} block>
             <button onClick={handleSave} disabled={saving || saved}
               className={`w-full py-2.5 rounded-2xl text-sm font-semibold transition-all duration-200 ${saved ? 'bg-emerald-100 text-emerald-600 border border-emerald-200' : 'bg-sky-500 hover:bg-sky-400 text-white shadow shadow-sky-200 active:scale-[0.99]'}`}>
               {saving ? t.saving : saved ? t.saved : t.save}
             </button>
+            </Tip>
           ) : (
             <p className="text-center text-xs text-slate-400">{t.tapHint}</p>
           )}
@@ -1064,8 +1119,8 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
         const sharedProps = {
           contractorId:    chatContractorId,
           tradeProId:      String(userId),
-          siteId:          String(bk.siteId ?? ''),
-          siteName:        bk.siteName,
+          siteId:          bk.siteId ? String(bk.siteId) : 'direct',
+          siteName:        bk.siteName || (bk.contractorName ? `${bk.contractorName} · Direct booking` : 'Direct booking'),
           userType:        'trade',
           initialMessages: chatHistory,
           uploadFn:        tradeUploadChatFile,

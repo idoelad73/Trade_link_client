@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { getWorkPlan, updateWorkPlanDate, deleteWorkPlanTrade } from '../../api/contractor.js';
 import useUIStore from '../../stores/uiStore.js';
 import { toast } from '../../utils/toast.js';
+import Intro from '../shared/Intro.jsx';
+import Tip from '../shared/Tip.jsx';
 
 const content = {
   en: {
@@ -15,6 +17,10 @@ const content = {
     deleteOk:     'Trade removed',
     save:         'Save',
     cancel:       'Cancel',
+    intro:        'See who is booked for each trade on this project — change a start date or remove a trade from the plan.',
+    dateTip:      'Opens a date field to change this trade\'s start date.',
+    removeTip:    'Removes this trade pro from the project\'s work plan.',
+    saveTip:      'Saves the new start date for this trade.',
   },
   es: {
     title:        'Plan de Trabajo',
@@ -27,6 +33,10 @@ const content = {
     deleteOk:     'Profesional eliminado',
     save:         'Guardar',
     cancel:       'Cancelar',
+    intro:        'Mira quién está reservado para cada oficio de este proyecto — cambia una fecha de inicio o quita un oficio del plan.',
+    dateTip:      'Abre un campo de fecha para cambiar la fecha de inicio de este oficio.',
+    removeTip:    'Quita a este profesional del plan de trabajo del proyecto.',
+    saveTip:      'Guarda la nueva fecha de inicio de este oficio.',
   },
 };
 
@@ -103,6 +113,7 @@ export default function WorkPlanModal({ siteId, onClose }) {
                 <span className="ml-1.5 text-sm font-semibold text-slate-400">— {data.siteName}</span>
               )}
             </h2>
+            <Intro>{t.intro}</Intro>
           </div>
           <button
             onClick={onClose}
@@ -160,6 +171,7 @@ export default function WorkPlanModal({ siteId, onClose }) {
                     )}
 
                     {/* Update schedule icon */}
+                    <Tip text={t.dateTip} side={i === 0 ? 'bottom' : 'top'} className="flex-shrink-0">
                     <button
                       onClick={() => editIdx === i ? setEditIdx(null) : handleEditOpen(i, row)}
                       className={`flex-shrink-0 w-7 h-7 rounded-lg flex items-center justify-center transition ${
@@ -167,19 +179,21 @@ export default function WorkPlanModal({ siteId, onClose }) {
                           ? 'bg-sky-100 text-sky-600'
                           : 'bg-slate-100 hover:bg-sky-100 text-slate-400 hover:text-sky-600'
                       }`}
-                      title="Update schedule"
+                      aria-label="Update schedule"
                     >
                       <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                       </svg>
                     </button>
+                    </Tip>
 
                     {/* Delete icon */}
+                    <Tip text={t.removeTip} side={i === 0 ? 'bottom' : 'top'} className="flex-shrink-0">
                     <button
                       onClick={() => handleDelete(i, row)}
                       disabled={deletingIdx === i}
                       className="flex-shrink-0 w-7 h-7 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-400 hover:text-red-500 flex items-center justify-center transition disabled:opacity-40"
-                      title="Remove trade"
+                      aria-label="Remove trade"
                     >
                       {deletingIdx === i ? (
                         <span className="w-3 h-3 border-2 border-red-300 border-t-red-500 rounded-full animate-spin" />
@@ -189,6 +203,7 @@ export default function WorkPlanModal({ siteId, onClose }) {
                         </svg>
                       )}
                     </button>
+                    </Tip>
                   </div>
 
                   {/* Inline date editor — expands below the row when edit icon clicked */}
@@ -200,6 +215,7 @@ export default function WorkPlanModal({ siteId, onClose }) {
                         onChange={(e) => setEditDate(e.target.value)}
                         className="flex-1 text-xs border border-sky-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-sky-300 bg-white"
                       />
+                      <Tip text={t.saveTip}>
                       <button
                         onClick={() => handleEditSave(row)}
                         disabled={saving}
@@ -207,6 +223,7 @@ export default function WorkPlanModal({ siteId, onClose }) {
                       >
                         {saving ? '…' : t.save}
                       </button>
+                      </Tip>
                       <button
                         onClick={() => setEditIdx(null)}
                         className="text-xs font-bold px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 transition"

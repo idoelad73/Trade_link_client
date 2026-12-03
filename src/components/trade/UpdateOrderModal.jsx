@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { submitWorkLog } from '../../api/trade.js';
 import useUIStore from '../../stores/uiStore.js';
+import Intro from '../shared/Intro.jsx';
+import Tip, { InfoTip } from '../shared/Tip.jsx';
 
 // ── i18n ──────────────────────────────────────────────────────────────────────
 const content = {
@@ -12,6 +14,7 @@ const content = {
       site:      'Site',
       address:   'Address',
       date:      'Work Date',
+      workers:   'Workers',
       hours:     'Hours Worked',
       hoursHint: 'Enter the actual hours you worked (e.g. 2.5)',
       preview:   'Order Preview',
@@ -28,6 +31,9 @@ const content = {
       sending: 'Sending…',
       cancel:  'Cancel',
     },
+    intro:     'Enter the hours you actually worked on this day and send them to the contractor again for approval.',
+    tipHours:  'Type the real total for the day in hours — for example 7.5 for seven and a half hours.',
+    tipSend:   'Sends these hours to the contractor, who must approve them before you get paid.',
     success: 'Order submitted! Waiting for contractor approval.',
     error:   'Failed to submit. Please try again.',
     validation: {
@@ -44,6 +50,7 @@ const content = {
       site:      'Obra',
       address:   'Dirección',
       date:      'Fecha de Trabajo',
+      workers:   'Trabajadores',
       hours:     'Horas Trabajadas',
       hoursHint: 'Ingresa las horas reales trabajadas (ej: 2.5)',
       preview:   'Vista Previa',
@@ -60,6 +67,9 @@ const content = {
       sending: 'Enviando…',
       cancel:  'Cancelar',
     },
+    intro:     'Ingresa las horas que realmente trabajaste este día y envíalas de nuevo al contratista para su aprobación.',
+    tipHours:  'Escribe el total real del día en horas — por ejemplo 7.5 para siete horas y media.',
+    tipSend:   'Envía estas horas al contratista, quien debe aprobarlas antes de que recibas el pago.',
     success: '¡Orden enviada! Esperando aprobación del contratista.',
     error:   'Error al enviar. Inténtalo de nuevo.',
     validation: {
@@ -86,10 +96,12 @@ function InfoRow({ icon, label, value }) {
 // ── Modal ─────────────────────────────────────────────────────────────────────
 export default function UpdateOrderModal({
   siteId,
+  contractorId,   // Quick Search jobs have no project — the order goes to the contractor
   siteName,
   siteAddress,
   date,
   hourlyRate,
+  workersNo,      // team size of the rejected order — the new order is for the same team
   onClose,
   onSent,
 }) {
@@ -116,8 +128,10 @@ export default function UpdateOrderModal({
   }, [onClose]);
 
   const hoursFloat   = parseFloat(hours) || 0;
+  const workers      = Number(workersNo) > 0 ? Number(workersNo) : 1;
+  // Same sum the server calculates: hours × rate × workers
   const estimatedSum = hourlyRate && hoursFloat > 0
-    ? (hoursFloat * hourlyRate).toFixed(2)
+    ? (hoursFloat * hourlyRate * workers).toFixed(2)
     : null;
 
   const validate = () => {
@@ -135,7 +149,13 @@ export default function UpdateOrderModal({
     try {
       // Reuse existing submitWorkLog — convert manual hours to seconds
       const totalSeconds = Math.round(hoursFloat * 3600);
-      await submitWorkLog({ siteId, date, totalSeconds });
+      await submitWorkLog({
+        // A project job is found by its project; a Quick Search job by its contractor
+        ...(siteId ? { siteId } : { contractorId }),
+        date,
+        totalSeconds,
+        workers_no: workers,
+      });
       setSuccess(true);
       setTimeout(() => { onSent?.(); onClose(); }, 1600);
     } catch {
@@ -162,6 +182,7 @@ export default function UpdateOrderModal({
               {t.badge}
             </span>
             <h2 className="text-lg font-extrabold text-slate-800 leading-tight">{t.title}</h2>
+            <Intro>{t.intro}</Intro>
           </div>
           <button
             onClick={onClose}
@@ -179,12 +200,13 @@ export default function UpdateOrderModal({
             <InfoRow icon="🏗️" label={t.labels.site}    value={siteName} />
             {siteAddress && <InfoRow icon="📍" label={t.labels.address} value={siteAddress} />}
             <InfoRow icon="📅" label={t.labels.date}    value={date} />
+            {workers > 1 && <InfoRow icon="👷" label={t.labels.workers} value={String(workers)} />}
           </div>
 
           {/* Hours input */}
           <div>
             <label className="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1.5">
-              {t.labels.hours}
+              {t.labels.hours}<InfoTip text={t.tipHours} />
             </label>
             <div className="relative">
               <input
@@ -266,6 +288,7 @@ export default function UpdateOrderModal({
 
           {/* Action buttons */}
           <div className="flex gap-3 pt-1">
+            <Tip text={t.tipSend} className="flex-1">
             <button
               onClick={handleSend}
               disabled={sending || success}
@@ -285,6 +308,7 @@ export default function UpdateOrderModal({
                 </>
               )}
             </button>
+            </Tip>
             <button
               onClick={onClose}
               disabled={sending}

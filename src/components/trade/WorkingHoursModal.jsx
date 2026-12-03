@@ -4,6 +4,8 @@ import useAuthStore from '../../stores/authStore.js';
 import useUIStore from '../../stores/uiStore.js';
 import { submitWorkLog } from '../../api/trade.js';
 import { toast } from '../../utils/toast.js';
+import Intro from '../shared/Intro.jsx';
+import Tip from '../shared/Tip.jsx';
 
 // ── i18n ─────────────────────────────────────────────────────────────────────
 const content = {
@@ -37,6 +39,13 @@ const content = {
       cancel:      'Cancel',
       tooLow:      (min) => `Minimum is ${min} hours`,
       invalid:     'Please enter a valid number',
+    },
+    intro:   'Press Start when you begin work and Stop when you finish, then send the hours to the contractor for approval.',
+    tips: {
+      start:    'Starts the clock for this job; it keeps counting even if you close this window.',
+      stop:     'Pauses the clock and records the time worked so far.',
+      send:     'Sends the recorded hours to the contractor, who approves them before you get paid.',
+      closeRun: 'Hides this window while the clock keeps counting in the background.',
     },
     futureJob: {
       title:   'The job date is later than today',
@@ -75,6 +84,13 @@ const content = {
       cancel:      'Cancelar',
       tooLow:      (min) => `El mínimo es ${min} horas`,
       invalid:     'Por favor ingresa un número válido',
+    },
+    intro:   'Presiona Iniciar al comenzar a trabajar y Detener al terminar; luego envía las horas al contratista para su aprobación.',
+    tips: {
+      start:    'Inicia el reloj para este trabajo; sigue contando aunque cierres esta ventana.',
+      stop:     'Pausa el reloj y guarda el tiempo trabajado hasta ahora.',
+      send:     'Envía las horas registradas al contratista, quien las aprueba antes de que recibas el pago.',
+      closeRun: 'Oculta esta ventana mientras el reloj sigue contando en segundo plano.',
     },
     futureJob: {
       title:   'La fecha del trabajo es posterior a hoy',
@@ -325,6 +341,7 @@ export default function WorkingHoursModal({
             className="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 transition text-base leading-none flex-shrink-0"
           >×</button>
         </div>
+        <Intro className="px-4 pb-2">{t.intro}</Intro>
 
         {/* Info row */}
         <div className="px-4 py-2 bg-slate-50 border-b border-slate-100 flex flex-wrap gap-x-4 gap-y-0.5">
@@ -401,8 +418,9 @@ export default function WorkingHoursModal({
           <div className="grid grid-cols-2 gap-2">
             {/* Left enabled on a future-dated job so the tap can explain itself via
                 the popup — a disabled button emits no click and would just look broken. */}
+            <Tip text={t.tips.start} block className="[&>button]:flex-1">
             <button onClick={handleStart} disabled={isRunning || sent}
-              title={isFutureJob ? t.futureJob.title : undefined}
+              aria-label={isFutureJob ? t.futureJob.title : undefined}
               className={`flex items-center justify-center gap-1 py-2 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm transition-all active:scale-95 ${
                 isFutureJob
                   ? 'bg-amber-500 hover:bg-amber-400 shadow shadow-amber-200'
@@ -410,12 +428,16 @@ export default function WorkingHoursModal({
               }`}>
               {t.btn.start}
             </button>
+            </Tip>
+            <Tip text={t.tips.stop} block className="[&>button]:flex-1">
             <button onClick={handleStop} disabled={!isRunning}
               className="flex items-center justify-center gap-1 py-2 rounded-xl bg-red-500 hover:bg-red-400 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm shadow shadow-red-200 transition-all active:scale-95">
               {t.btn.stop}
             </button>
+            </Tip>
           </div>
 
+          <Tip text={t.tips.send} block>
           <button
             onClick={handleSend}
             disabled={sending || !hasTime || isRunning || sent || belowMin}
@@ -427,6 +449,7 @@ export default function WorkingHoursModal({
               <>✅ {t.btn.send}</>
             )}
           </button>
+          </Tip>
 
           {result && (
             <div className={`rounded-xl px-3 py-2 text-xs font-semibold text-center border ${
@@ -437,6 +460,7 @@ export default function WorkingHoursModal({
           )}
 
           {!sent && (
+            <Tip text={isRunning ? t.tips.closeRun : ''} block>
             <button onClick={handleClose}
               className={`w-full py-2 rounded-xl border font-medium text-xs transition text-center ${
                 isRunning
@@ -445,6 +469,7 @@ export default function WorkingHoursModal({
               }`}>
               {isRunning ? t.btn.closeRun : t.btn.cancel}
             </button>
+            </Tip>
           )}
         </div>
       </div>

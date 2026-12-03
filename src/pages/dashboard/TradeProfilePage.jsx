@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { getTradeProProfile } from '../../api/contractor.js';
 import TradeCalendarModal from '../../components/contractor/TradeCalendarModal.jsx';
+import Intro from '../../components/shared/Intro.jsx';
+import Tip, { InfoTip } from '../../components/shared/Tip.jsx';
 
 const DAYS = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'];
 const DAY_FULL = {
@@ -56,12 +58,14 @@ export default function TradeProfilePage() {
 
       {/* ── Top bar ──────────────────────────────────────────────────────── */}
       <div className="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-yellow-100 shadow-sm px-4 sm:px-8 py-3 flex items-center gap-4">
+        <Tip text="Goes back to the page you came from." side="bottom">
         <button
           onClick={() => navigate(-1)}
           className="flex items-center gap-2 text-amber-600 hover:text-amber-500 font-semibold text-sm transition"
         >
           ← Back
         </button>
+        </Tip>
         <div className="h-5 w-px bg-slate-200" />
         <div className="flex items-center gap-2">
           <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-sky-400 to-amber-400 flex items-center justify-center shadow">
@@ -115,13 +119,19 @@ export default function TradeProfilePage() {
 
               {/* Name + rating */}
               <h1 className="text-2xl font-extrabold text-slate-800 leading-tight">{pro.fullName}</h1>
+              <Intro>
+                {schedule
+                  ? "Check this pro's rate, reviews, hours and past work, then press Schedule to pick a date."
+                  : "This pro's rate, reviews, working hours and past work."}
+              </Intro>
 
               {pro.avgGrade ? (
+                <Tip text="Opens every review other contractors left for this pro.">
                 <button
                   type="button"
                   onClick={() => navigate(`/dashboard/contractor/trade-reviews/${tradeId}`)}
                   className="flex items-center gap-2 mt-2 group w-fit"
-                  title="View all reviews"
+                  aria-label="View all reviews"
                 >
                   <Stars avg={pro.avgGrade} size={18} />
                   <span className="text-base font-extrabold text-amber-500">{roundHalf(pro.avgGrade).toFixed(1)}</span>
@@ -131,6 +141,7 @@ export default function TradeProfilePage() {
                     </span>
                   )}
                 </button>
+                </Tip>
               ) : (
                 <p className="text-xs text-slate-400 mt-2 italic">No reviews yet</p>
               )}
@@ -174,6 +185,7 @@ export default function TradeProfilePage() {
             <div className="bg-white rounded-3xl shadow-sm border border-slate-100 px-6 py-5">
               <h2 className="text-sm font-bold text-slate-500 uppercase tracking-wide mb-4">
                 📸 Portfolio — {photos.length} photo{photos.length !== 1 ? 's' : ''}
+                <InfoTip text="Tap a photo to see it full size." />
               </h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {photos.map((url, idx) => (
@@ -193,12 +205,14 @@ export default function TradeProfilePage() {
       {schedule && !loading && pro && (
         <div className="fixed bottom-0 inset-x-0 z-30 bg-white/90 backdrop-blur-md border-t border-slate-100 px-4 py-4">
           <div className="max-w-2xl mx-auto">
+            <Tip text="Opens this pro's calendar so you can pick a free day and send a request." block>
             <button
               onClick={() => setCalendarOpen(true)}
               className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl text-base font-extrabold text-white bg-gradient-to-r from-orange-500 to-amber-400 hover:from-orange-400 shadow-lg shadow-orange-200 transition active:scale-[0.99]"
             >
               📅 Schedule {pro.fullName}
             </button>
+            </Tip>
           </div>
         </div>
       )}
@@ -209,6 +223,7 @@ export default function TradeProfilePage() {
           siteName={schedule.siteName}
           siteAddress={schedule.siteAddress}
           siteId={schedule.siteId}
+          sourceSiteId={schedule.sourceSiteId ?? null}
           requiredDate={schedule.requiredDate ?? null}
           tradeName={schedule.tradeName ?? ''}
           workersNo={schedule.workersNo ?? 0}

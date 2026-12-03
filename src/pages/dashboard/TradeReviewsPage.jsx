@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getTradeReviews } from '../../api/contractor.js';
+import Intro from '../../components/shared/Intro.jsx';
+import Tip from '../../components/shared/Tip.jsx';
 
 const GRADE = {
   1: { label: 'Poor',      emoji: '😞', from: '#fee2e2', to: '#fecaca', text: '#dc2626', border: '#fca5a5' },
@@ -89,10 +91,12 @@ function ReviewCard({ r }) {
         {r.photos?.length > 0 && (
           <div className="flex flex-wrap gap-2 mt-1">
             {r.photos.map((url, idx) => (
+              <Tip key={idx} text="Opens this photo full size; use the arrows to see the others." className="flex-shrink-0">
               <button key={idx} type="button" onClick={() => setLightbox(idx)}
                 className="w-20 h-20 rounded-2xl overflow-hidden border-2 border-slate-100 hover:border-amber-300 hover:shadow-sm transition-all active:scale-95 flex-shrink-0">
                 <img src={url} alt="" className="w-full h-full object-cover" />
               </button>
+              </Tip>
             ))}
           </div>
         )}
@@ -166,10 +170,12 @@ export default function TradeReviewsPage() {
 
       {/* ── Top bar ─────────────────────────────────────────────────────── */}
       <div className="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-yellow-100 shadow-sm px-4 sm:px-8 py-3 flex items-center gap-4">
+        <Tip text="Returns to the page you came from." side="bottom">
         <button onClick={() => navigate(-1)}
           className="flex items-center gap-2 text-amber-600 hover:text-amber-500 font-semibold text-sm transition">
           ← Back
         </button>
+        </Tip>
         <div className="h-5 w-px bg-slate-200" />
         <div className="flex items-center gap-2">
           <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-sky-400 to-amber-400 flex items-center justify-center shadow">
@@ -200,6 +206,7 @@ export default function TradeReviewsPage() {
             </div>
             <p className="font-extrabold text-slate-800 text-lg leading-tight">{pro.fullName}</p>
             <p className="text-sm font-semibold text-sky-600 mb-2">{pro.professionality}</p>
+            <Intro className="!mt-0 mb-2">Star ratings and comments contractors left after working with this trade pro — tap a photo to see it full size.</Intro>
             {pro.avgGrade ? (
               <div className="flex items-center gap-2">
                 <Stars avg={pro.avgGrade} size={17} />

@@ -9,6 +9,8 @@ import { toast } from '../../utils/toast.js';
 import TradeInfoModal from '../../components/trade/TradeInfoModal.jsx';
 import TradeSchedule from '../../components/trade/TradeSchedule.jsx';
 import ContractorGradesListModal from '../../components/trade/ContractorGradesListModal.jsx';
+import useLiveStore from '../../stores/liveStore.js';
+import Tip from '../../components/shared/Tip.jsx';
 
 const content = {
   en: {
@@ -19,6 +21,19 @@ const content = {
       title: 'Trade Schedule',
       desc:  "Mark the days you're busy — all other days show as available to contractors.",
     },
+    tips: {
+      nav: {
+        info:     'Opens your profile: trade, hourly rate, documents and photo.',
+        schedule: 'Shows your calendar, where you mark busy days and see bookings.',
+        wallet:   'See the earnings collected in your wallet and cash out to your bank.',
+        receipts: 'See a receipt for every job you have been paid for.',
+      },
+      menu:     'Opens the menu with all dashboard sections.',
+      messages: 'Read contractors asking if you are free on a date, and answer them; the number shows unread requests.',
+      payments: 'See jobs whose hours a contractor approved; the number shows new approvals.',
+      rate:     'Rate the contractors you worked for; the number shows how many are waiting.',
+      logOut:   'Signs you out of TradeLink on this device.',
+    },
   },
   es: {
     tabs: { info: 'Info del Profesional', schedule: 'Calendario', wallet: 'Billetera', receipts: 'Recibos' },
@@ -27,6 +42,19 @@ const content = {
     schedule: {
       title: 'Calendario de Disponibilidad',
       desc:  'Marca los días que estás ocupado — el resto aparecerán como disponibles para los contratistas.',
+    },
+    tips: {
+      nav: {
+        info:     'Abre tu perfil: oficio, tarifa por hora, documentos y foto.',
+        schedule: 'Muestra tu calendario, donde marcas días ocupados y ves reservas.',
+        wallet:   'Mira las ganancias acumuladas en tu billetera y retíralas a tu banco.',
+        receipts: 'Mira el recibo de cada trabajo que te han pagado.',
+      },
+      menu:     'Abre el menú con todas las secciones del panel.',
+      messages: 'Lee a los contratistas que preguntan si estás libre en una fecha y respóndeles; el número indica solicitudes sin leer.',
+      payments: 'Mira los trabajos cuyas horas aprobó un contratista; el número indica aprobaciones nuevas.',
+      rate:     'Califica a los contratistas con los que trabajaste; el número indica cuántos esperan.',
+      logOut:   'Cierra tu sesión de TradeLink en este dispositivo.',
     },
   },
 };
@@ -82,6 +110,17 @@ export default function TradeDashboard() {
   const [gradeOpen,       setGradeOpen]       = useState(false);
   const [gradableContractors, setGradableContractors] = useState([]);
   const [searchParams, setSearchParams] = useSearchParams();
+  const liveVersion = useLiveStore((s) => s.messagesVersion);   // bumps on every message change
+
+  // A booking / deposit / payment message changed → refresh the badges and
+  // calendar data without waiting for the next login or page load
+  useEffect(() => {
+    if (!liveVersion) return;
+    getMe().then(setTradeData).catch(() => {});
+    getPaymentApprovedCount().then(setPaymentCount).catch(() => {});
+    getApprovedOrderDates().then(setApprovedOrders).catch(() => {});
+    getDepositedRequests().then(setDepositedRequests).catch(() => {});
+  }, [liveVersion]);
 
   useEffect(() => {
     getMe().then(setTradeData).catch(console.error).finally(() => setDataLoading(false));
@@ -190,14 +229,16 @@ export default function TradeDashboard() {
           {(paymentCount > 0 || (tradeData?.availabilityMessages > 0) || gradableContractors.length > 0) && (
             <span className="w-2 h-2 rounded-full bg-amber-400" />
           )}
-          <button
-            onClick={() => setSidebarOpen(true)}
-            className="flex items-center justify-center w-9 h-9 rounded-xl bg-sky-50 text-sky-700 active:bg-sky-100 transition"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-          </button>
+          <Tip text={t.tips.menu} side="bottom">
+            <button
+              onClick={() => setSidebarOpen(true)}
+              className="flex items-center justify-center w-9 h-9 rounded-xl bg-sky-50 text-sky-700 active:bg-sky-100 transition"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </button>
+          </Tip>
         </div>
       </div>
 
@@ -234,18 +275,21 @@ export default function TradeDashboard() {
             {NAV_ITEMS.map((item) => {
               const isActive = !item.modal && activeView === item.id;
               return (
-                <button key={item.id} onClick={() => { handleNavClick(item); setSidebarOpen(false); }}
-                  className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all text-left w-full ${
-                    isActive ? 'bg-sky-50 text-sky-700 border border-sky-200' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-800'
-                  }`}>
-                  <span className="text-base">{item.icon}</span>
-                  <span>{item.label}</span>
-                </button>
+                <Tip key={item.id} text={t.tips.nav[item.id]} side="bottom" block>
+                  <button onClick={() => { handleNavClick(item); setSidebarOpen(false); }}
+                    className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all text-left w-full ${
+                      isActive ? 'bg-sky-50 text-sky-700 border border-sky-200' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-800'
+                    }`}>
+                    <span className="text-base">{item.icon}</span>
+                    <span>{item.label}</span>
+                  </button>
+                </Tip>
               );
             })}
 
             <div className="my-2 border-t border-slate-100" />
 
+            <Tip text={t.tips.messages} side="bottom" block>
             <button onClick={() => { setSidebarOpen(false); navigate('/dashboard/trade/messages'); }}
               className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-all text-left w-full">
               <span className="text-base">📩</span>
@@ -254,7 +298,9 @@ export default function TradeDashboard() {
                 <span className="ml-auto text-xs font-extrabold text-amber-500">{tradeData.availabilityMessages}</span>
               )}
             </button>
+            </Tip>
 
+            <Tip text={t.tips.payments} side="bottom" block>
             <button onClick={() => { navigate('/dashboard/trade/payment-approved'); setSidebarOpen(false); }}
               className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-all text-left w-full">
               <span className="text-base">💵</span>
@@ -263,7 +309,9 @@ export default function TradeDashboard() {
                 <span className="ml-auto text-xs font-extrabold text-emerald-500">{paymentCount}</span>
               )}
             </button>
+            </Tip>
 
+            <Tip text={t.tips.rate} block>
             <button onClick={async () => {
                 const fresh = await getGradableContractors().catch(() => []);
                 setGradableContractors(fresh);
@@ -276,14 +324,17 @@ export default function TradeDashboard() {
                 <span className="ml-auto text-xs font-extrabold text-amber-500">{gradableContractors.length}</span>
               )}
             </button>
+            </Tip>
           </nav>
 
           {/* Logout */}
           <div className="px-3 pb-5 pt-2 border-t border-slate-100">
-            <button onClick={() => { logout(); navigate('/'); }}
-              className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-red-500 hover:bg-red-50 transition-all">
-              🚪 <span>{t.logOut}</span>
-            </button>
+            <Tip text={t.tips.logOut} block>
+              <button onClick={() => { logout(); navigate('/'); }}
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-red-500 hover:bg-red-50 transition-all">
+                🚪 <span>{t.logOut}</span>
+              </button>
+            </Tip>
           </div>
         </div>
       </div>
@@ -303,16 +354,17 @@ export default function TradeDashboard() {
             {NAV_ITEMS.map((item) => {
               const isActive = !item.modal && activeView === item.id;
               return (
-                <button
-                  key={item.id}
-                  onClick={() => handleNavClick(item)}
-                  className={`flex items-center gap-1.5 px-2.5 sm:px-4 py-3 sm:py-4 text-xs sm:text-sm font-semibold border-b-2 transition-all duration-150 flex-shrink-0 ${
-                    isActive ? 'border-sky-400 text-sky-600' : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-200'
-                  }`}
-                >
-                  <span>{item.icon}</span>
-                  <span className="hidden sm:inline">{item.label}</span>
-                </button>
+                <Tip key={item.id} text={t.tips.nav[item.id]} side="bottom" className="flex-shrink-0">
+                  <button
+                    onClick={() => handleNavClick(item)}
+                    className={`flex items-center gap-1.5 px-2.5 sm:px-4 py-3 sm:py-4 text-xs sm:text-sm font-semibold border-b-2 transition-all duration-150 flex-shrink-0 ${
+                      isActive ? 'border-sky-400 text-sky-600' : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-200'
+                    }`}
+                  >
+                    <span>{item.icon}</span>
+                    <span className="hidden sm:inline">{item.label}</span>
+                  </button>
+                </Tip>
               );
             })}
           </div>
@@ -324,10 +376,11 @@ export default function TradeDashboard() {
             </div>
 
             {/* Photo + availability messages badge */}
+            <Tip text={t.tips.messages} side="bottom">
             <button
               onClick={() => navigate('/dashboard/trade/messages')}
               className="flex items-center gap-1.5 rounded-xl hover:bg-amber-50 px-1.5 sm:px-2 py-1 transition group"
-              title="Availability Messages"
+              aria-label="Availability Messages"
             >
               <div className="relative">
                 {tradeData?.photo
@@ -347,12 +400,14 @@ export default function TradeDashboard() {
                 </div>
               )}
             </button>
+            </Tip>
 
             {/* 💵 Payment approved icon */}
+            <Tip text={t.tips.payments} side="bottom">
             <button
               onClick={() => navigate('/dashboard/trade/payment-approved')}
               className="relative flex items-center justify-center w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 transition active:scale-95 flex-shrink-0"
-              title="Approved Payments"
+              aria-label="Approved Payments"
             >
               <span className="text-xl leading-none select-none">💵</span>
               {paymentCount > 0 && (
@@ -361,8 +416,10 @@ export default function TradeDashboard() {
                 </span>
               )}
             </button>
+            </Tip>
 
             {/* ⭐ Rate contractors button */}
+            <Tip text={t.tips.rate} side="bottom">
             <button
               onClick={async () => {
                 try {
@@ -372,7 +429,7 @@ export default function TradeDashboard() {
                 } catch {}
               }}
               className="relative flex items-center justify-center w-9 h-9 rounded-xl bg-amber-50 hover:bg-amber-100 transition active:scale-95 flex-shrink-0"
-              title="Rate Contractors"
+              aria-label="Rate Contractors"
             >
               <span className="text-xl leading-none select-none">⭐</span>
               {gradableContractors.length > 0 && (
@@ -381,13 +438,16 @@ export default function TradeDashboard() {
                 </span>
               )}
             </button>
+            </Tip>
 
-            <button
-              onClick={() => { logout(); navigate('/'); }}
-              className="flex items-center gap-1 text-xs font-semibold text-red-500 hover:text-red-600 hover:bg-red-50 px-2 sm:px-3 py-2 rounded-xl transition"
-            >
-              🚪<span className="hidden sm:inline"> {t.logOut}</span>
-            </button>
+            <Tip text={t.tips.logOut} side="bottom">
+              <button
+                onClick={() => { logout(); navigate('/'); }}
+                className="flex items-center gap-1 text-xs font-semibold text-red-500 hover:text-red-600 hover:bg-red-50 px-2 sm:px-3 py-2 rounded-xl transition"
+              >
+                🚪<span className="hidden sm:inline"> {t.logOut}</span>
+              </button>
+            </Tip>
           </div>
         </div>
       </nav>

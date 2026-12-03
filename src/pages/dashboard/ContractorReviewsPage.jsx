@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getContractorReviews } from '../../api/trade.js';
+import Intro from '../../components/shared/Intro.jsx';
+import Tip from '../../components/shared/Tip.jsx';
 
 const GRADE_LABELS = {
   1: { label: 'Poor',      emoji: '😞', color: '#ef4444' },
@@ -71,12 +73,14 @@ export default function ContractorReviewsPage() {
 
       {/* Header */}
       <div className="sticky top-0 z-10 bg-white/90 backdrop-blur border-b border-slate-100 px-4 py-3 flex items-center gap-3 shadow-sm">
+        <Tip text="Goes back to the page you came from." side="bottom">
         <button
           onClick={() => navigate(-1)}
           className="text-slate-500 hover:text-slate-700 font-semibold text-sm transition"
         >
           ← Back
         </button>
+        </Tip>
         <span className="text-slate-300">|</span>
         <span className="font-bold text-slate-700 text-sm truncate">Reviews — {contractor.companyName}</span>
       </div>
@@ -88,6 +92,7 @@ export default function ContractorReviewsPage() {
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-sky-100 to-emerald-100 flex items-center justify-center text-3xl flex-shrink-0">🏢</div>
           <div className="flex-1 min-w-0">
             <p className="font-extrabold text-slate-800 text-lg truncate">{contractor.companyName}</p>
+            <Intro>Ratings and comments trade pros left after working with this contractor — read them to decide if you want the job.</Intro>
             {contractor.address && <p className="text-xs text-slate-400 truncate mt-0.5">📍 {contractor.address}</p>}
             {contractor.avgGrade ? (
               <div className="flex items-center gap-2 mt-1">
@@ -148,14 +153,15 @@ export default function ContractorReviewsPage() {
                   {r.photos?.length > 0 && (
                     <div className="flex flex-wrap gap-2">
                       {r.photos.map((url, idx) => (
+                        <Tip key={idx} text="Opens this photo full size; use the arrows to see the others.">
                         <button
-                          key={idx}
                           type="button"
                           onClick={() => setLightbox({ photos: r.photos, idx })}
                           className="w-16 h-16 rounded-xl overflow-hidden border border-slate-200 flex-shrink-0 hover:opacity-90 transition focus:outline-none focus:ring-2 focus:ring-emerald-300"
                         >
                           <img src={url} alt="" className="w-full h-full object-cover" />
                         </button>
+                        </Tip>
                       ))}
                     </div>
                   )}

@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { getSocket } from '../../api/socket.js';
 import { uploadChatFile as defaultUpload } from '../../api/contractor.js';
+import Tip from './Tip.jsx';
+import Intro from './Intro.jsx';
 
 /**
  * ChatPanel — real-time WebSocket chat with file/image/doc attachment.
@@ -148,6 +150,7 @@ export default function ChatPanel({
             <span className={`w-1.5 h-1.5 rounded-full ${connected ? 'bg-emerald-400' : 'bg-slate-300'}`} />
             <span className="text-[9px] text-slate-400">{connected ? 'Live' : 'Connecting…'}</span>
           </div>
+          <Intro className="!mt-0 !text-[10px] truncate">Chat about this project; you can also send photos, PDFs or Word files.</Intro>
         </div>
         {onClose && (
           <button onClick={onClose} className="w-6 h-6 rounded-full bg-slate-200 hover:bg-slate-300 flex items-center justify-center text-slate-500 text-sm transition flex-shrink-0">×</button>
@@ -203,15 +206,17 @@ export default function ChatPanel({
       <div className="px-2 py-2 border-t border-slate-100 flex items-center gap-1.5 bg-white flex-shrink-0">
 
         {/* 📎 Attachment button */}
-        <button
-          onClick={() => fileInputRef.current?.click()}
-          title="Attach file"
-          className="w-7 h-7 rounded-xl bg-slate-100 hover:bg-violet-100 text-slate-400 hover:text-violet-600 flex items-center justify-center transition flex-shrink-0"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
-          </svg>
-        </button>
+        <Tip text="Pick a photo (JPG, PNG, WebP), PDF or Word file to send in this chat.">
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            aria-label="Attach file"
+            className="w-7 h-7 rounded-xl bg-slate-100 hover:bg-violet-100 text-slate-400 hover:text-violet-600 flex items-center justify-center transition flex-shrink-0"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+            </svg>
+          </button>
+        </Tip>
         <input ref={fileInputRef} type="file"
           accept="image/jpeg,image/png,image/webp,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
           className="hidden"
@@ -228,6 +233,7 @@ export default function ChatPanel({
         />
 
         {/* Send button — switches to upload mode if file is queued */}
+        <Tip text={previewFile ? 'Uploads the attached file with your caption.' : 'Sends your message (or press Enter).'}>
         <button
           onClick={previewFile ? sendFile : sendText}
           disabled={previewFile ? uploading : (!text.trim() || !connected)}
@@ -241,6 +247,7 @@ export default function ChatPanel({
             </svg>
           )}
         </button>
+        </Tip>
       </div>
     </div>
   );

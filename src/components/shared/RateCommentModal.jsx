@@ -9,6 +9,8 @@
  */
 import { useState, useEffect } from 'react';
 import useUIStore from '../../stores/uiStore.js';
+import Intro from './Intro.jsx';
+import Tip from './Tip.jsx';
 
 const MAX_LEN = 1000;
 
@@ -27,6 +29,10 @@ const content = {
     cancel:      'Cancel',
     close:       'Close',
     remaining:   (n) => `${n} characters left`,
+    introEdit:   'Tell trade pros how you arrived at this budget — they see this note on the job card.',
+    introView:   "Read the contractor's note on how the budget for this trade was set.",
+    saveTip:     'Keeps this note with the trade so trade pros can read it.',
+    deleteTip:   'Removes this explanation from the trade.',
   },
   es: {
     badge:       '💬 Comentarios de Tarifa',
@@ -42,6 +48,10 @@ const content = {
     cancel:      'Cancelar',
     close:       'Cerrar',
     remaining:   (n) => `${n} caracteres restantes`,
+    introEdit:   'Cuéntales a los profesionales cómo definiste este presupuesto — verán esta nota en la tarjeta del trabajo.',
+    introView:   'Lee la nota del contratista sobre cómo se definió el presupuesto de este oficio.',
+    saveTip:     'Guarda esta nota con el oficio para que los profesionales la lean.',
+    deleteTip:   'Quita esta explicación del oficio.',
   },
 };
 
@@ -98,6 +108,7 @@ export default function RateCommentModal({
               {readOnly ? t.titleView : t.titleEdit}
             </h3>
             {tradeName && <p className="text-[11px] text-slate-400 mt-0.5">{t.forTrade(tradeName)}</p>}
+            <Intro tone="amber">{readOnly ? t.introView : t.introEdit}</Intro>
           </div>
           <button
             onClick={onClose}
@@ -141,6 +152,7 @@ export default function RateCommentModal({
             </button>
           ) : (
             <>
+              <Tip text={t.saveTip} className="flex-1">
               <button
                 onClick={handleSave}
                 disabled={busy}
@@ -148,7 +160,9 @@ export default function RateCommentModal({
               >
                 {busy ? t.saving : t.save}
               </button>
+              </Tip>
               {onDelete && value?.trim() && (
+                <Tip text={t.deleteTip}>
                 <button
                   onClick={handleDelete}
                   disabled={busy}
@@ -156,6 +170,7 @@ export default function RateCommentModal({
                 >
                   {t.delete}
                 </button>
+                </Tip>
               )}
               <button
                 onClick={onClose}

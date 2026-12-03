@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import useUIStore from '../stores/uiStore';
+import Tip from '../components/shared/Tip.jsx';
 
 const content = {
   en: {
@@ -11,6 +12,8 @@ const content = {
     tradeLabel: "Professional Trade Area",
     tradeDesc: "Find work and connect with clients who need your skills.",
     footerText: "© 2026 TradeLink. All rights reserved.",
+    contractorTip: "Pick this if you hire trade pros: post projects, hold a refundable deposit and approve hours.",
+    tradeTip: "Pick this if you are an electrician, painter or other trade pro looking for paid work.",
   },
   es: {
     title: "Elige Tu Área",
@@ -20,6 +23,8 @@ const content = {
     tradeLabel: "Área de Profesionales",
     tradeDesc: "Encuentra trabajo y conecta con clientes que necesitan tus habilidades.",
     footerText: "© 2026 TradeLink. Todos los derechos reservados.",
+    contractorTip: "Elige esto si contratas profesionales: publica proyectos, deja un depósito reembolsable y aprueba horas.",
+    tradeTip: "Elige esto si eres electricista, pintor u otro profesional que busca trabajo pagado.",
   },
 };
 
@@ -69,12 +74,14 @@ export default function RegistrationArea() {
             </div>
             <h2 className="text-xl font-bold text-slate-800 mb-2">{t.contractorLabel}</h2>
             <p className="text-sm text-slate-500 leading-relaxed">{t.contractorDesc}</p>
-            <button
-              onClick={(e) => { e.stopPropagation(); navigate('/register/contractor-area'); }}
-              className="mt-5 inline-flex items-center gap-2 text-sky-500 font-semibold text-sm hover:text-sky-600 transition-colors"
-            >
-              Get started <span className="group-hover:translate-x-1 transition-transform inline-block">→</span>
-            </button>
+            <Tip text={t.contractorTip}>
+              <button
+                onClick={(e) => { e.stopPropagation(); navigate('/register/contractor-area'); }}
+                className="mt-5 inline-flex items-center gap-2 text-sky-500 font-semibold text-sm hover:text-sky-600 transition-colors"
+              >
+                Get started <span className="group-hover:translate-x-1 transition-transform inline-block">→</span>
+              </button>
+            </Tip>
           </div>
 
           {/* Professional Trade */}
@@ -87,12 +94,14 @@ export default function RegistrationArea() {
             </div>
             <h2 className="text-xl font-bold text-slate-800 mb-2">{t.tradeLabel}</h2>
             <p className="text-sm text-slate-500 leading-relaxed">{t.tradeDesc}</p>
-            <button
-              onClick={(e) => { e.stopPropagation(); navigate('/register/trade-area'); }}
-              className="mt-5 inline-flex items-center gap-2 text-amber-500 font-semibold text-sm hover:text-amber-600 transition-colors"
-            >
-              Get started <span className="group-hover:translate-x-1 transition-transform inline-block">→</span>
-            </button>
+            <Tip text={t.tradeTip}>
+              <button
+                onClick={(e) => { e.stopPropagation(); navigate('/register/trade-area'); }}
+                className="mt-5 inline-flex items-center gap-2 text-amber-500 font-semibold text-sm hover:text-amber-600 transition-colors"
+              >
+                Get started <span className="group-hover:translate-x-1 transition-transform inline-block">→</span>
+              </button>
+            </Tip>
           </div>
 
         </div>

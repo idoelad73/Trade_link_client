@@ -5,6 +5,8 @@ import { updateSite, deleteSite, getSiteOpenItems } from '../../api/contractor.j
 import useUIStore from '../../stores/uiStore.js';
 import { TRADE_PROFESSIONALITIES } from '../../constants/trades.js';
 import RateCommentModal from '../shared/RateCommentModal.jsx';
+import Intro from '../shared/Intro.jsx';
+import Tip, { InfoTip } from '../shared/Tip.jsx';
 
 const DAYS = {
   en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
@@ -80,11 +82,17 @@ const content = {
       typeHours:  '⏱️ Total Hours',
       amountHint: 'Max amount ($)',
       hoursHint:  'Total hours',
+      jobHoursHint: 'Job hours (for the deposit)',
+      hoursNote:  'Hours are required — the deposit is workers × hourly rate × hours.',
+      errHours:   'Enter the job hours — they are needed to calculate the deposit.',
       next:       'Next: Pick Date →',
-      skip:       'No budget',
       cancel:     'Cancel',
       comment:    '💬 Rate Comments',
       commentSet: '💬 Rate Comments ✓',
+    },
+    noHours: {
+      badge:  'add hours',
+      notice: (names) => `${names} ${names.includes(',') ? 'have' : 'has'} no job hours. Tap the trade, choose Manage Trade and add the hours — without them the deposit can't be calculated and the trade can't be booked.`,
     },
     datePick: {
       badge:   '📅 Required Date',
@@ -100,6 +108,7 @@ const content = {
       workersHint:   'Number of workers',
       dateLabel:     'Required Date',
       hint:        'Tap a day to change the date',
+      errDate:     'Pick the start date for this trade.',
       approve:     '✅ Approve Trade',
       approved:    '✓ Approved',
       update:      'Update',
@@ -108,6 +117,28 @@ const content = {
       typeHours:   '⏱ Hours',
       amountHint:  'Max amount ($)',
       hoursHint:   'Total hours',
+    },
+    help: {
+      intro:          'Update the project\'s name, location and trades, then save — or delete the project at the bottom.',
+      currentTip:     'Tap a trade to select it and use Manage Trade to edit it; × removes it from the project.',
+      manageTip:      'Opens the selected trade so you can change its budget, workers and start date.',
+      availableTip:   'Tap a trade to add it to the project with a budget and start date.',
+      deleteTip:      'Checks for open bookings or deposits first, then asks you to confirm.',
+      saveTip:        'Saves the name, location and trade changes to this project.',
+      openIntro:      'Review what is still open on this project before deciding to delete it.',
+      deleteAllTip:   'Releases the deposit holds, removes these bookings and permanently deletes the project.',
+      budgetIntro:    'Set the budget, job hours and number of workers for this trade, then pick its start date.',
+      amountTip:      'Caps the total dollar amount you will pay for this trade (minimum $180). You also enter the job hours.',
+      hoursTip:       'Caps the total number of hours you will pay for this trade.',
+      commentTip:     'Optionally explain to trade pros how you set this rate.',
+      nextTip:        'Keeps this budget and moves on to choosing the start date.',
+      dateIntro:      'Pick the day you need this trade to start, then add it to the project.',
+      addTradeTip:    'Adds this trade to the project with the chosen budget and start date.',
+      tradeInfoIntro: 'Adjust this trade\'s budget, job hours, workers and start date, then update or approve it.',
+      tiBudgetTip:    'Choose a total dollar cap (minimum $180) or a total-hours cap for this trade. The job hours are always required — the deposit is calculated from them.',
+      tiDateTip:      'Tap a day to set when this trade must start. A start date is always required.',
+      approveTip:     'Saves these details and marks the trade as approved for this project.',
+      updateTip:      'Applies these changes to the trade — then press Save Changes to store them.',
     },
   },
   es: {
@@ -155,11 +186,17 @@ const content = {
       typeHours:  '⏱️ Horas Totales',
       amountHint: 'Monto máximo ($)',
       hoursHint:  'Total de horas',
+      jobHoursHint: 'Horas del trabajo (para el depósito)',
+      hoursNote:  'Las horas son obligatorias — el depósito es trabajadores × tarifa por hora × horas.',
+      errHours:   'Ingresa las horas del trabajo — se necesitan para calcular el depósito.',
       next:       'Siguiente: Elegir Fecha →',
-      skip:       'Sin presupuesto',
       cancel:     'Cancelar',
       comment:    '💬 Comentarios de Tarifa',
       commentSet: '💬 Comentarios de Tarifa ✓',
+    },
+    noHours: {
+      badge:  'agregar horas',
+      notice: (names) => `${names} no ${names.includes(',') ? 'tienen' : 'tiene'} horas de trabajo. Toca el oficio, elige Gestionar Oficio y agrega las horas — sin ellas no se puede calcular el depósito ni reservar el oficio.`,
     },
     datePick: {
       badge:   '📅 Fecha Requerida',
@@ -175,6 +212,7 @@ const content = {
       workersHint:   'Número de trabajadores',
       dateLabel:     'Fecha Requerida',
       hint:        'Toca un día para cambiar la fecha',
+      errDate:     'Elige la fecha de inicio de este oficio.',
       approve:     '✅ Aprobar Oficio',
       approved:    '✓ Aprobado',
       update:      'Actualizar',
@@ -184,16 +222,48 @@ const content = {
       amountHint:  'Monto máximo ($)',
       hoursHint:   'Total de horas',
     },
+    help: {
+      intro:          'Actualiza el nombre, la ubicación y los oficios del proyecto y guarda — o elimina el proyecto al final.',
+      currentTip:     'Toca un oficio para seleccionarlo y usa Gestionar Oficio para editarlo; × lo quita del proyecto.',
+      manageTip:      'Abre el oficio seleccionado para cambiar su presupuesto, trabajadores y fecha de inicio.',
+      availableTip:   'Toca un oficio para agregarlo al proyecto con presupuesto y fecha de inicio.',
+      deleteTip:      'Primero revisa si hay reservas o depósitos pendientes y luego te pide confirmar.',
+      saveTip:        'Guarda los cambios de nombre, ubicación y oficios de este proyecto.',
+      openIntro:      'Revisa lo que sigue pendiente en este proyecto antes de decidir eliminarlo.',
+      deleteAllTip:   'Libera los depósitos retenidos, quita estas reservas y elimina el proyecto permanentemente.',
+      budgetIntro:    'Define el presupuesto, las horas del trabajo y el número de trabajadores para este oficio, y luego elige la fecha de inicio.',
+      amountTip:      'Limita el monto total en dólares que pagarás por este oficio (mínimo $180). También ingresas las horas del trabajo.',
+      hoursTip:       'Limita el total de horas que pagarás por este oficio.',
+      commentTip:     'Explica opcionalmente a los profesionales cómo fijaste esta tarifa.',
+      nextTip:        'Guarda este presupuesto y pasa a elegir la fecha de inicio.',
+      dateIntro:      'Elige el día en que necesitas que empiece este oficio y agrégalo al proyecto.',
+      addTradeTip:    'Agrega este oficio al proyecto con el presupuesto y la fecha elegidos.',
+      tradeInfoIntro: 'Ajusta el presupuesto, las horas del trabajo, los trabajadores y la fecha de inicio de este oficio, y luego actualízalo o apruébalo.',
+      tiBudgetTip:    'Elige un tope total en dólares (mínimo $180) o un tope de horas totales para este oficio. Las horas del trabajo siempre son obligatorias — el depósito se calcula con ellas.',
+      tiDateTip:      'Toca un día para fijar cuándo debe empezar este oficio. La fecha de inicio siempre es obligatoria.',
+      approveTip:     'Guarda estos datos y marca el oficio como aprobado para este proyecto.',
+      updateTip:      'Aplica estos cambios al oficio — luego pulsa Guardar Cambios para almacenarlos.',
+    },
   },
 };
 
-function BudgetBadge({ trade }) {
-  if (!trade.budgetType) return null;
-  if (trade.budgetType === 'amount' && trade.maxAmount)
-    return <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-lg">${trade.maxAmount}</span>;
-  if (trade.budgetType === 'hours' && trade.totalHours)
-    return <span className="text-xs font-semibold text-violet-600 bg-violet-50 border border-violet-200 px-1.5 py-0.5 rounded-lg">{trade.totalHours}h</span>;
-  return null;
+// A trade is only bookable with job hours (the deposit is workers × rate × hours).
+const hasJobHours = (trade) => Number(trade?.totalHours) > 0;
+
+function BudgetBadge({ trade, missingLabel }) {
+  return (
+    <>
+      {trade.budgetType === 'amount' && trade.maxAmount ? (
+        <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-lg">${trade.maxAmount}</span>
+      ) : null}
+      {hasJobHours(trade) ? (
+        <span className="text-xs font-semibold text-violet-600 bg-violet-50 border border-violet-200 px-1.5 py-0.5 rounded-lg">{trade.totalHours}h</span>
+      ) : (
+        // Saved before hours became mandatory — must be fixed before it can be booked
+        <span className="text-xs font-bold text-red-600 bg-red-50 border border-red-200 px-1.5 py-0.5 rounded-lg">⚠️ {missingLabel}</span>
+      )}
+    </>
+  );
 }
 
 export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted }) {
@@ -202,6 +272,7 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
   const tb   = t.budget;
   const td   = t.datePick;
   const ti   = t.tradeInfo;
+  const th   = t.help;
 
   const today    = new Date();
   const todayKey = toDateKey(today.getFullYear(), today.getMonth(), today.getDate());
@@ -241,7 +312,8 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
   // ── ADD flow: Step 1 — budget ──────────────────────────────
   const [pendingTrade,  setPendingTrade]  = useState(null);
   const [budgetType,    setBudgetType]    = useState('amount');
-  const [budgetValue,   setBudgetValue]   = useState('');
+  const [budgetValue,   setBudgetValue]   = useState('');   // max $ amount ("amount" budget only)
+  const [hoursValue,    setHoursValue]    = useState('');   // job hours — always required
   const [workersValue,  setWorkersValue]  = useState('');
   const [budgetError,   setBudgetError]   = useState('');
   const [rateComment,   setRateComment]   = useState('');
@@ -260,7 +332,8 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
   const [tradeInfoOpen,   setTradeInfoOpen]   = useState(false);
   const [tiTrade,         setTiTrade]         = useState(null);
   const [tiBudgetType,    setTiBudgetType]    = useState('amount');
-  const [tiBudgetValue,   setTiBudgetValue]   = useState('');
+  const [tiBudgetValue,   setTiBudgetValue]   = useState('');   // max $ amount ("amount" budget only)
+  const [tiHoursValue,    setTiHoursValue]    = useState('');   // job hours — always required
   const [tiWorkersValue,  setTiWorkersValue]  = useState('');
   const [tiError,         setTiError]         = useState('');
   const [tiSelectedDate,  setTiSelectedDate]  = useState(null);
@@ -298,47 +371,45 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
     setPendingTrade(name);
     setBudgetType('amount');
     setBudgetValue('');
+    setHoursValue('');
     setWorkersValue('');
+    setBudgetError('');
     setRateComment('');
   };
 
-  const confirmBudget = (skip = false) => {
+  // Job hours are mandatory on every trade: the deposit is workers × hourly
+  // rate × hours, so a trade without hours could be booked but never get a
+  // deposit — and the trade pro could not start work. A "$ amount" budget
+  // therefore asks for the hours too, and there is no "No budget" shortcut.
+  const confirmBudget = () => {
     setBudgetError('');
 
-    if (!skip) {
-      // Validate amount
-      if (budgetType === 'amount') {
-        const num = parseFloat(budgetValue);
-        if (!budgetValue || isNaN(num) || num < MIN_AMOUNT) {
-          setBudgetError(`Minimum amount is $${MIN_AMOUNT}`);
-          return;
-        }
-      }
-      // Validate workers
-      const w = parseInt(workersValue);
-      if (!workersValue || isNaN(w) || w < MIN_WORKERS) {
-        setBudgetError(`Minimum ${MIN_WORKERS} worker required`);
-        return;
-      }
+    const amount = parseFloat(budgetValue);
+    const hours  = parseFloat(hoursValue);
+    if (budgetType === 'amount' && (!budgetValue || isNaN(amount) || amount < MIN_AMOUNT)) {
+      setBudgetError(`Minimum amount is $${MIN_AMOUNT}`);
+      return;
     }
-
-    const entry = { name: pendingTrade, assigned: false, budgetType: null, maxAmount: null, totalHours: null, totalWorkingHrs: null, workers_no: null, rateComment: rateComment.trim() };
-    if (!skip && budgetValue) {
-      const num = parseFloat(budgetValue);
-      if (!isNaN(num) && num > 0) {
-        entry.budgetType = budgetType;
-        if (budgetType === 'amount') entry.maxAmount  = num;
-        else                         entry.totalHours = num;
-      }
+    if (!(hours > 0)) {
+      setBudgetError(tb.errHours);
+      return;
     }
     const w = parseInt(workersValue);
-    if (!isNaN(w) && w > 0) {
-      entry.workers_no = w;
-      // Auto-compute total working hours when budget type is hours
-      if (entry.budgetType === 'hours' && entry.totalHours) {
-        entry.totalWorkingHrs = entry.totalHours * w;
-      }
+    if (!workersValue || isNaN(w) || w < MIN_WORKERS) {
+      setBudgetError(`Minimum ${MIN_WORKERS} worker required`);
+      return;
     }
+
+    const entry = {
+      name: pendingTrade, assigned: false,
+      budgetType,
+      maxAmount:  budgetType === 'amount' ? amount : null,
+      totalHours: hours,
+      // totalWorkingHrs is only meaningful when budgetType is 'hours'
+      totalWorkingHrs: budgetType === 'hours' ? hours * w : null,
+      workers_no: w,
+      rateComment: rateComment.trim(),
+    };
     setPendingTrade(null);
     setPendingDateEntry(entry);
     setSelectedDate(null);
@@ -359,10 +430,9 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
     if (!tr) return;
     setTiTrade(tr);
     setTiBudgetType(tr.budgetType || 'amount');
-    setTiBudgetValue(
-      tr.budgetType === 'amount' ? (tr.maxAmount?.toString()  ?? '') :
-      tr.budgetType === 'hours'  ? (tr.totalHours?.toString() ?? '') : ''
-    );
+    setTiBudgetValue(tr.budgetType === 'amount' ? (tr.maxAmount?.toString() ?? '') : '');
+    setTiHoursValue(hasJobHours(tr) ? tr.totalHours.toString() : '');
+    setTiError('');
     setTiWorkersValue(tr.workers_no ? tr.workers_no.toString() : '');
     setTiRateComment(tr.rateComment ?? '');
     const preDate = tr.requiredDate ?? null;
@@ -379,17 +449,18 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
   };
 
   const buildTiUpdated = (extraFields = {}) => {
-    const num       = parseFloat(tiBudgetValue);
-    const hasBudget = !isNaN(num) && num > 0;
+    const amount    = parseFloat(tiBudgetValue);
+    const hours     = parseFloat(tiHoursValue);
+    const hrs       = hours > 0 ? hours : null;
     const w         = parseInt(tiWorkersValue);
     const hasWorkers = !isNaN(w) && w > 0;
-    const hrs       = hasBudget && tiBudgetType === 'hours' ? num : null;
     // totalWorkingHrs is only meaningful when budgetType is 'hours'
-    const totalWorkingHrs = hrs && hasWorkers ? hrs * w : null;
+    const totalWorkingHrs = tiBudgetType === 'hours' && hrs && hasWorkers ? hrs * w : null;
     return {
       ...tiTrade,
-      budgetType:      hasBudget ? tiBudgetType : null,
-      maxAmount:       hasBudget && tiBudgetType === 'amount' ? num : null,
+      budgetType:      tiBudgetType,
+      maxAmount:       tiBudgetType === 'amount' && amount > 0 ? amount : null,
+      // Job hours are kept for BOTH budget types — the deposit needs them
       totalHours:      hrs,
       totalWorkingHrs,
       requiredDate:    tiSelectedDate,
@@ -406,9 +477,14 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
       if (!tiBudgetValue || isNaN(num) || num < MIN_AMOUNT)
         return `Minimum amount is $${MIN_AMOUNT}`;
     }
+    // Job hours — required for both budget types (deposit = workers × rate × hours)
+    if (!(parseFloat(tiHoursValue) > 0)) return tb.errHours;
     const w = parseInt(tiWorkersValue);
     if (!tiWorkersValue || isNaN(w) || w < MIN_WORKERS)
       return `Minimum ${MIN_WORKERS} worker required`;
+    // Start date — required here just as it is when the trade is added
+    // (only a trade added by an admin can arrive without one)
+    if (!tiSelectedDate) return ti.errDate;
     return '';
   };
 
@@ -439,6 +515,7 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
 
   const available = TRADE_PROFESSIONALITIES.filter((tr) => !trades.some((x) => x.name === tr));
   const isEmpty   = trades.length === 0;
+  const tradesWithoutHours = trades.filter((tr) => !hasJobHours(tr));
 
   const handleSave = async () => {
     setError('');
@@ -524,6 +601,7 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
             <div className="h-1.5 w-full bg-gradient-to-r from-red-400 to-amber-400" />
             <div className="px-6 pt-5 pb-3">
               <h3 className="text-base font-extrabold text-slate-800">⚠️ {t.del.openTitle}</h3>
+              <Intro>{th.openIntro}</Intro>
               <p className="text-xs text-slate-500 mt-1">{openItems.blocking ? t.del.blockText : t.del.openText}</p>
             </div>
             <ul className="px-6 pb-2 space-y-2 max-h-72 overflow-y-auto">
@@ -556,10 +634,12 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
                     className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-sm font-semibold transition disabled:opacity-60">
                     {t.del.cancel}
                   </button>
+                  <Tip text={th.deleteAllTip} className="flex-1">
                   <button onClick={() => doDelete(true)} disabled={saving}
                     className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-sm font-bold shadow transition disabled:opacity-60">
                     {saving ? '…' : `🗑️ ${t.del.deleteAll}`}
                   </button>
+                  </Tip>
                 </>
               )}
             </div>
@@ -579,6 +659,7 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
           <div className="flex items-center justify-between px-8 py-5 border-b border-slate-100 flex-shrink-0">
             <div>
               <h2 className="text-lg font-extrabold text-slate-800 leading-tight">{t.title}</h2>
+              <Intro>{th.intro}</Intro>
             </div>
             <button
               onClick={onClose}
@@ -644,8 +725,9 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
             {/* Current trades */}
             <div>
               <div className="flex items-center justify-between mb-3">
-                <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">{t.current}</p>
+                <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">{t.current}<InfoTip text={th.currentTip} /></p>
                 {selectedTradeName && (
+                  <Tip text={th.manageTip}>
                   <button
                     type="button"
                     onClick={openTradeInfo}
@@ -653,6 +735,7 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
                   >
                     📋 {t.manageBtn}
                   </button>
+                  </Tip>
                 )}
               </div>
 
@@ -679,7 +762,7 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
                       >
                         {tr.assigned && <span className={isSelected ? 'text-white' : 'text-orange-500'}>✓</span>}
                         <span>{tr.name}</span>
-                        {!isSelected && <BudgetBadge trade={tr} />}
+                        {!isSelected && <BudgetBadge trade={tr} missingLabel={t.noHours.badge} />}
                         {!isSelected && tr.requiredDate && (
                           <span className="text-xs font-semibold text-sky-600 bg-sky-50 border border-sky-200 px-1.5 py-0.5 rounded-lg">📅 {tr.requiredDate}</span>
                         )}
@@ -706,6 +789,14 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
               )}
             </div>
 
+            {/* Trades saved before job hours became mandatory — ask for the hours */}
+            {tradesWithoutHours.length > 0 && (
+              <div role="alert" className="flex items-start gap-2 bg-red-50 border border-red-200 rounded-2xl px-4 py-3 -mt-2">
+                <span className="text-red-500 text-base">⚠️</span>
+                <span className="text-xs text-red-700 font-medium">{t.noHours.notice(tradesWithoutHours.map((x) => x.name).join(', '))}</span>
+              </div>
+            )}
+
             {isEmpty && (
               <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 -mt-2">
                 <span className="text-amber-500 text-base">ℹ️</span>
@@ -715,7 +806,7 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
 
             {/* Available trades */}
             <div>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-3">{t.available}</p>
+              <p className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-3">{t.available}<InfoTip text={th.availableTip} /></p>
               {available.length === 0 ? (
                 <p className="text-sm text-slate-400 italic">{t.allAssigned}</p>
               ) : (
@@ -742,6 +833,7 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
             <div className="pt-4 border-t border-slate-100">
               <p className="text-xs font-bold text-red-500 uppercase tracking-wide mb-1">{t.del.title}</p>
               <p className="text-[11px] text-slate-400 mb-2">{t.del.hint}</p>
+              <Tip text={th.deleteTip}>
               <button
                 type="button"
                 onClick={handleDelete}
@@ -750,10 +842,12 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
               >
                 🗑️ {t.del.btn}
               </button>
+              </Tip>
             </div>
           </div>
 
           <div className="px-8 py-5 border-t border-slate-100 flex gap-3 flex-shrink-0">
+            <Tip text={th.saveTip} className="flex-1">
             <button
               onClick={handleSave}
               disabled={saving}
@@ -761,6 +855,7 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
             >
               {saving ? t.btn.saving : t.btn.save}
             </button>
+            </Tip>
             <button
               onClick={onClose}
               className="px-6 py-3 rounded-2xl border border-slate-200 text-slate-500 hover:bg-slate-50 font-medium text-sm transition"
@@ -792,32 +887,54 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
 
             <div className="px-6 pt-4 pb-2">
               <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-0.5">{tb.title}</p>
-              <p className="text-base font-extrabold text-slate-800 mb-4">{pendingTrade}</p>
+              <p className="text-base font-extrabold text-slate-800">{pendingTrade}</p>
+              <Intro className="mb-4">{th.budgetIntro}</Intro>
 
               <div className="flex gap-2 mb-4">
+                <Tip text={th.amountTip} className="flex-1">
                 <button type="button" onClick={() => setBudgetType('amount')}
                   className={`flex-1 py-2 rounded-xl text-xs font-bold border-2 transition ${budgetType === 'amount' ? 'bg-emerald-50 border-emerald-400 text-emerald-700' : 'bg-white border-slate-200 text-slate-500 hover:border-emerald-300'}`}>
                   {tb.typeAmount}
                 </button>
+                </Tip>
+                <Tip text={th.hoursTip} className="flex-1">
                 <button type="button" onClick={() => setBudgetType('hours')}
                   className={`flex-1 py-2 rounded-xl text-xs font-bold border-2 transition ${budgetType === 'hours' ? 'bg-violet-50 border-violet-400 text-violet-700' : 'bg-white border-slate-200 text-slate-500 hover:border-violet-300'}`}>
                   {tb.typeHours}
                 </button>
+                </Tip>
               </div>
 
-              <div className="relative mb-3">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm select-none">
-                  {budgetType === 'amount' ? '$' : '⏱'}
-                </span>
+              {/* Max $ amount — "amount" budget only */}
+              {budgetType === 'amount' && (
+                <div className="relative mb-3">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm select-none">$</span>
+                  <input
+                    type="number" min="0" step="0.01"
+                    value={budgetValue} onChange={(e) => setBudgetValue(e.target.value)}
+                    placeholder={tb.amountHint}
+                    aria-label={tb.amountHint}
+                    className="w-full pl-8 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-300 transition"
+                    autoFocus
+                    onKeyDown={(e) => { if (e.key === 'Enter') confirmBudget(); }}
+                  />
+                </div>
+              )}
+
+              {/* Job hours — always required (the deposit is calculated from them) */}
+              <div className="relative mb-1">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm select-none">⏱</span>
                 <input
-                  type="number" min="0" step={budgetType === 'amount' ? '0.01' : '1'}
-                  value={budgetValue} onChange={(e) => setBudgetValue(e.target.value)}
-                  placeholder={budgetType === 'amount' ? tb.amountHint : tb.hoursHint}
+                  type="number" min="0" step="0.5"
+                  value={hoursValue} onChange={(e) => setHoursValue(e.target.value)}
+                  placeholder={budgetType === 'amount' ? tb.jobHoursHint : tb.hoursHint}
+                  aria-label={budgetType === 'amount' ? tb.jobHoursHint : tb.hoursHint}
                   className="w-full pl-8 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-300 transition"
-                  autoFocus
-                  onKeyDown={(e) => { if (e.key === 'Enter') confirmBudget(false); }}
+                  autoFocus={budgetType === 'hours'}
+                  onKeyDown={(e) => { if (e.key === 'Enter') confirmBudget(); }}
                 />
               </div>
+              <p className="text-[11px] text-slate-400 mb-3"><span className="text-red-400">*</span> {tb.hoursNote}</p>
 
               {/* Workers needed */}
               <div className="relative mb-5">
@@ -831,6 +948,7 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
               </div>
 
               {/* Free-text explanation of how this rate was set */}
+              <Tip text={th.commentTip} block>
               <button
                 type="button"
                 onClick={() => setCommentTarget('add')}
@@ -842,22 +960,21 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
               >
                 {rateComment.trim() ? tb.commentSet : tb.comment}
               </button>
+              </Tip>
             </div>
 
             {budgetError && (
-              <p className="mx-6 mb-2 text-xs font-semibold text-red-500 bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-center">
+              <p role="alert" className="mx-6 mb-2 text-xs font-semibold text-red-500 bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-center">
                 ⚠️ {budgetError}
               </p>
             )}
             <div className="px-6 pb-5 flex gap-2">
-              <button type="button" onClick={() => confirmBudget(false)}
+              <Tip text={th.nextTip} className="flex-1">
+              <button type="button" onClick={() => confirmBudget()}
                 className="flex-1 bg-gradient-to-r from-sky-500 to-sky-400 hover:from-sky-400 text-white font-semibold py-2.5 rounded-xl text-sm shadow shadow-sky-200 transition-all active:scale-[0.98]">
                 {tb.next}
               </button>
-              <button type="button" onClick={() => { setBudgetError(''); confirmBudget(true); }}
-                className="px-3 py-2.5 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 font-medium text-xs transition">
-                {tb.skip}
-              </button>
+              </Tip>
               <button type="button" onClick={() => { setBudgetError(''); setPendingTrade(null); }}
                 className="px-3 py-2.5 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 font-medium text-xs transition">
                 {tb.cancel}
@@ -888,6 +1005,7 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
               </div>
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-sky-100 text-sky-700 border border-sky-200 mb-1.5">{td.badge}</div>
               <h3 className="text-base font-extrabold text-slate-800">{td.title(pendingDateEntry.name)}</h3>
+              <Intro>{th.dateIntro}</Intro>
             </div>
 
             <div className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-sky-500 to-sky-400">
@@ -935,10 +1053,12 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
             </div>
 
             <div className="px-4 pb-5 pt-2 flex gap-2">
+              <Tip text={th.addTradeTip} className="flex-1">
               <button type="button" onClick={confirmWithDate} disabled={!selectedDate}
                 className="flex-1 bg-gradient-to-r from-sky-500 to-emerald-400 hover:from-sky-400 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold py-3 rounded-2xl text-sm shadow shadow-sky-200 transition-all active:scale-[0.98]">
                 {td.confirm}
               </button>
+              </Tip>
               <button type="button" onClick={() => setPendingDateEntry(null)}
                 className="px-5 py-3 rounded-2xl border border-slate-200 text-slate-500 hover:bg-slate-50 font-medium text-sm transition">
                 {td.cancel}
@@ -962,6 +1082,7 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
                   {ti.badge}
                 </div>
                 <h3 className="text-base font-extrabold text-slate-800">{tiTrade.name}</h3>
+                <Intro>{th.tradeInfoIntro}</Intro>
               </div>
               <button onClick={() => { setTradeInfoOpen(false); setTiError(''); }}
                 className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-700 transition text-lg">×</button>
@@ -971,7 +1092,7 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
 
               {/* Budget section */}
               <div>
-                <p className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">{ti.budgetLabel}</p>
+                <p className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">{ti.budgetLabel}<InfoTip text={th.tiBudgetTip} side="bottom" /></p>
                 <div className="flex gap-2 mb-3">
                   <button type="button" onClick={() => setTiBudgetType('amount')}
                     className={`flex-1 py-2 rounded-xl text-xs font-bold border-2 transition ${tiBudgetType === 'amount' ? 'bg-emerald-50 border-emerald-400 text-emerald-700' : 'bg-white border-slate-200 text-slate-500 hover:border-emerald-300'}`}>
@@ -982,17 +1103,32 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
                     {ti.typeHours}
                   </button>
                 </div>
-                <div className="relative mb-3">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm select-none">
-                    {tiBudgetType === 'amount' ? '$' : '⏱'}
-                  </span>
+                {/* Max $ amount — "amount" budget only */}
+                {tiBudgetType === 'amount' && (
+                  <div className="relative mb-3">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm select-none">$</span>
+                    <input
+                      type="number" min="0" step="0.01"
+                      value={tiBudgetValue} onChange={(e) => setTiBudgetValue(e.target.value)}
+                      placeholder={ti.amountHint}
+                      aria-label={ti.amountHint}
+                      className="w-full pl-8 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-300 transition"
+                    />
+                  </div>
+                )}
+
+                {/* Job hours — always required (the deposit is calculated from them) */}
+                <div className="relative mb-1">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm select-none">⏱</span>
                   <input
-                    type="number" min="0" step={tiBudgetType === 'amount' ? '0.01' : '1'}
-                    value={tiBudgetValue} onChange={(e) => setTiBudgetValue(e.target.value)}
-                    placeholder={tiBudgetType === 'amount' ? ti.amountHint : ti.hoursHint}
+                    type="number" min="0" step="0.5"
+                    value={tiHoursValue} onChange={(e) => setTiHoursValue(e.target.value)}
+                    placeholder={tiBudgetType === 'amount' ? tb.jobHoursHint : ti.hoursHint}
+                    aria-label={tiBudgetType === 'amount' ? tb.jobHoursHint : ti.hoursHint}
                     className="w-full pl-8 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-300 transition"
                   />
                 </div>
+                <p className="text-[11px] text-slate-400 mb-3"><span className="text-red-400">*</span> {tb.hoursNote}</p>
 
                 {/* Workers needed */}
                 <p className="text-xs font-bold text-slate-500 uppercase tracking-wide mt-3 mb-1.5">{ti.workersLabel}</p>
@@ -1007,6 +1143,7 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
                 </div>
 
                 {/* Free-text explanation of how this rate was set */}
+                <Tip text={th.commentTip} block>
                 <button
                   type="button"
                   onClick={() => setCommentTarget('edit')}
@@ -1018,11 +1155,12 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
                 >
                   {tiRateComment.trim() ? tb.commentSet : tb.comment}
                 </button>
+                </Tip>
               </div>
 
               {/* Date section */}
               <div>
-                <p className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">{ti.dateLabel}</p>
+                <p className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">{ti.dateLabel}<InfoTip text={th.tiDateTip} /></p>
 
                 {/* Month nav */}
                 <div className="flex items-center justify-between px-3 py-2.5 rounded-2xl bg-gradient-to-r from-sky-500 to-sky-400 mb-2">
@@ -1049,7 +1187,9 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
                     const isSel  = key === tiSelectedDate;
                     if (isPast) return <div key={key} className="w-full aspect-square rounded-lg bg-slate-100 flex items-center justify-center text-[11px] text-slate-300 font-medium select-none">{day}</div>;
                     return (
-                      <button key={key} type="button" onClick={() => setTiSelectedDate((prev) => prev === key ? null : key)}
+                      // A trade always needs a start date (as when it is added), so a
+                      // tap only picks a day — tapping the chosen day does not clear it.
+                      <button key={key} type="button" onClick={() => { setTiSelectedDate(key); setTiError(''); }}
                         className={`relative w-full aspect-square rounded-lg text-[11px] font-semibold flex items-center justify-center transition-all duration-150 active:scale-90 select-none
                           ${isSel ? 'bg-amber-400 text-white shadow shadow-amber-200 scale-105 ring-2 ring-amber-500 ring-offset-1' : 'bg-emerald-400 text-white hover:bg-emerald-500'}
                           ${key === todayKey && !isSel ? 'ring-2 ring-offset-1 ring-sky-400' : ''}`}>
@@ -1083,10 +1223,12 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
               )}
               {/* Approve button — only show if not already assigned */}
               {!tiTrade.assigned && (
+                <Tip text={th.approveTip} block>
                 <button type="button" onClick={approveTradeInfo}
                   className="w-full bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 text-white font-bold py-2.5 rounded-2xl text-sm shadow shadow-emerald-200 transition-all active:scale-[0.99]">
                   {ti.approve}
                 </button>
+                </Tip>
               )}
               {tiTrade.assigned && (
                 <div className="w-full flex items-center justify-center gap-2 bg-emerald-50 border border-emerald-200 rounded-2xl py-2.5">
@@ -1094,10 +1236,12 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
                 </div>
               )}
               <div className="flex gap-2">
+                <Tip text={th.updateTip} className="flex-1">
                 <button type="button" onClick={confirmTradeInfo}
                   className="flex-1 bg-gradient-to-r from-orange-500 to-amber-400 hover:from-orange-400 text-white font-bold py-2.5 rounded-2xl text-sm shadow shadow-orange-200 transition-all active:scale-[0.99]">
                   {ti.update}
                 </button>
+                </Tip>
                 <button type="button" onClick={() => { setTradeInfoOpen(false); setTiError(''); }}
                   className="px-5 py-2.5 rounded-2xl border border-slate-200 text-slate-500 hover:bg-slate-50 font-medium text-sm transition">
                   {ti.cancel}

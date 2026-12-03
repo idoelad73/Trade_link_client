@@ -6,6 +6,8 @@ import useUIStore from '../../stores/uiStore.js';
 import useAuthStore from '../../stores/authStore.js';
 import { toast } from '../../utils/toast.js';
 import ChatPanel from '../../components/shared/ChatPanel.jsx';
+import Intro from '../../components/shared/Intro.jsx';
+import Tip, { InfoTip } from '../../components/shared/Tip.jsx';
 
 const content = {
   en: {
@@ -31,6 +33,12 @@ const content = {
     deleteConfirm:(name) => `Remove ${name} from this work plan?`,
     chatTitle:    (name) => `Chat with ${name}`,
     chatComingSoon: 'Chat feature coming soon.',
+    intro:        "Chat with each booked trade pro, request a new start date, or remove them from this project's plan.",
+    chatTip:      'Opens a chat with this trade pro about the project.',
+    dateTip:      'Opens a date field to ask this trade pro for a new start date.',
+    removeTip:    "Removes this trade pro from the project's work plan.",
+    dateInfo:     'Pick the new start date — the schedule only changes once the trade pro confirms.',
+    saveTip:      'Sends the trade pro an availability request for the new date.',
   },
   es: {
     back:         '← Volver a Proyectos',
@@ -55,6 +63,12 @@ const content = {
     deleteConfirm:(name) => `¿Eliminar a ${name} del plan?`,
     chatTitle:    (name) => `Chat con ${name}`,
     chatComingSoon: 'Chat próximamente.',
+    intro:        'Chatea con cada profesional reservado, solicita una nueva fecha de inicio o quítalo del plan de este proyecto.',
+    chatTip:      'Abre un chat con este profesional sobre el proyecto.',
+    dateTip:      'Abre un campo de fecha para pedir a este profesional una nueva fecha de inicio.',
+    removeTip:    'Quita a este profesional del plan de trabajo del proyecto.',
+    dateInfo:     'Elige la nueva fecha de inicio — el plan solo cambia cuando el profesional la confirma.',
+    saveTip:      'Envía al profesional una solicitud de disponibilidad para la nueva fecha.',
   },
 };
 
@@ -166,6 +180,7 @@ export default function WorkPlanPage() {
             {data?.siteName ?? '…'}
           </h1>
           <p className="text-slate-500 text-xs sm:text-sm mt-0.5">{t.subtitle}</p>
+          <Intro tone="sky">{t.intro}</Intro>
         </div>
 
         {/* Content */}
@@ -198,6 +213,7 @@ export default function WorkPlanPage() {
                       <span className="w-7 h-7 rounded-full bg-sky-100 text-sky-600 text-xs font-bold flex items-center justify-center flex-shrink-0">{i + 1}</span>
                       <span className="flex-1 text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 truncate">🔧 {row.professionality}</span>
                       {/* Action icons */}
+                      <Tip text={t.chatTip} side={i === 0 ? 'bottom' : 'top'} className="flex-shrink-0">
                       <button onClick={async () => {
                         if (chatRow === i) { setChatRow(null); setChatMessages([]); return; }
                         try { const chat = await getChatHistory(String(contractorId), row.tradeProId, siteId); setChatMessages(chat?.messages ?? []); } catch { setChatMessages([]); }
@@ -205,12 +221,17 @@ export default function WorkPlanPage() {
                       }} className={`w-9 h-9 rounded-xl flex items-center justify-center transition flex-shrink-0 ${chatRow === i ? 'bg-violet-500 text-white' : 'bg-slate-100 hover:bg-violet-100 text-slate-400 hover:text-violet-600'}`}>
                         <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
                       </button>
+                      </Tip>
+                      <Tip text={t.dateTip} side={i === 0 ? 'bottom' : 'top'} className="flex-shrink-0">
                       <button onClick={() => editIdx === i ? setEditIdx(null) : handleEditOpen(i, row)} className={`w-9 h-9 rounded-xl flex items-center justify-center transition flex-shrink-0 ${editIdx === i ? 'bg-sky-500 text-white' : 'bg-slate-100 hover:bg-sky-100 text-slate-400 hover:text-sky-600'}`}>
                         <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
                       </button>
+                      </Tip>
+                      <Tip text={t.removeTip} side={i === 0 ? 'bottom' : 'top'} className="flex-shrink-0">
                       <button onClick={() => handleDelete(i, row)} disabled={deletingIdx === i} className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-red-100 text-slate-400 hover:text-red-500 flex items-center justify-center transition flex-shrink-0 disabled:opacity-40">
                         {deletingIdx === i ? <span className="w-3.5 h-3.5 border-2 border-red-300 border-t-red-500 rounded-full animate-spin" /> : <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>}
                       </button>
+                      </Tip>
                     </div>
                     {/* Details row */}
                     <div className="flex flex-wrap gap-2">
@@ -267,6 +288,7 @@ export default function WorkPlanPage() {
                     )}
 
                     {/* Chat icon */}
+                    <Tip text={t.chatTip} side={i === 0 ? 'bottom' : 'top'}>
                     <button
                       onClick={async () => {
                         if (chatRow === i) { setChatRow(null); setChatMessages([]); return; }
@@ -276,7 +298,7 @@ export default function WorkPlanPage() {
                         } catch { setChatMessages([]); }
                         setChatRow(i);
                       }}
-                      title={t.chatTitle(row.tradeName)}
+                      aria-label={t.chatTitle(row.tradeName)}
                       className={`w-9 h-9 rounded-xl flex items-center justify-center transition ${
                         chatRow === i
                           ? 'bg-violet-500 text-white shadow-sm shadow-violet-200'
@@ -287,11 +309,13 @@ export default function WorkPlanPage() {
                         <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                       </svg>
                     </button>
+                    </Tip>
 
                     {/* Update schedule icon */}
+                    <Tip text={t.dateTip} side={i === 0 ? 'bottom' : 'top'}>
                     <button
                       onClick={() => editIdx === i ? setEditIdx(null) : handleEditOpen(i, row)}
-                      title={t.updateTitle}
+                      aria-label={t.updateTitle}
                       className={`w-9 h-9 rounded-xl flex items-center justify-center transition ${
                         editIdx === i
                           ? 'bg-sky-500 text-white shadow-sm shadow-sky-200'
@@ -302,12 +326,14 @@ export default function WorkPlanPage() {
                         <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                       </svg>
                     </button>
+                    </Tip>
 
                     {/* Delete icon */}
+                    <Tip text={t.removeTip} side={i === 0 ? 'bottom' : 'top'}>
                     <button
                       onClick={() => handleDelete(i, row)}
                       disabled={deletingIdx === i}
-                      title="Remove trade"
+                      aria-label="Remove trade"
                       className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-red-100 text-slate-400 hover:text-red-500 flex items-center justify-center transition disabled:opacity-40"
                     >
                       {deletingIdx === i ? (
@@ -318,18 +344,20 @@ export default function WorkPlanPage() {
                         </svg>
                       )}
                     </button>
+                    </Tip>
                   </div> {/* end desktop row */}
 
                   {/* Inline date editor — shared between mobile + desktop */}
                   {editIdx === i && (
                     <div className="px-4 sm:px-5 pb-4 flex flex-wrap items-center gap-2 sm:gap-3 bg-sky-50/40 border-t border-sky-100 pt-3">
-                      <span className="text-xs font-semibold text-sky-600">{t.updateTitle}:</span>
+                      <span className="text-xs font-semibold text-sky-600">{t.updateTitle}:<InfoTip text={t.dateInfo} /></span>
                       <input
                         type="date"
                         value={editDate}
                         onChange={(e) => setEditDate(e.target.value)}
                         className="text-sm border border-sky-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-sky-300 bg-white"
                       />
+                      <Tip text={t.saveTip}>
                       <button
                         onClick={() => handleEditSave(row)}
                         disabled={saving}
@@ -337,6 +365,7 @@ export default function WorkPlanPage() {
                       >
                         {saving ? '…' : t.save}
                       </button>
+                      </Tip>
                       <button
                         onClick={() => setEditIdx(null)}
                         className="text-xs font-bold px-4 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-500 transition"

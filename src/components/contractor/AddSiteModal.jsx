@@ -4,6 +4,8 @@ import useUIStore from '../../stores/uiStore.js';
 import { TRADE_PROFESSIONALITIES } from '../../constants/trades.js';
 import RateCommentModal from '../shared/RateCommentModal.jsx';
 import AddressField from '../shared/AddressField.jsx';
+import Intro from '../shared/Intro.jsx';
+import Tip, { InfoTip } from '../shared/Tip.jsx';
 
 const DAYS = {
   en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
@@ -35,6 +37,10 @@ function formatDisplay(dateKey, lang) {
 
 // US ZIP: 12345 or 12345-6789 (the server checks the same rule)
 const ZIP_RE = /^\d{5}(-\d{4})?$/;
+
+// Trade budget rules — the same numbers as the Manage Trades form
+const MIN_AMOUNT  = 180;  // minimum "$ amount" budget
+const MIN_WORKERS = 1;    // minimum number of workers
 
 const content = {
   en: {
@@ -70,8 +76,13 @@ const content = {
       typeHours:  '⏱️ Total Hours',
       amountHint: 'Max amount ($)',
       hoursHint:  'Total hours',
+      jobHoursHint: 'Job hours (for the deposit)',
+      hoursNote:  'Hours are required — the deposit is workers × hourly rate × hours.',
+      errAmount:  `Enter a maximum amount of at least $${MIN_AMOUNT}, or choose Total Hours.`,
+      errHours:   'Enter the job hours — they are needed to calculate the deposit.',
+      errWorkers: 'Enter the number of workers (at least 1).',
+      workersHint: 'Number of workers',
       next:       'Next: Pick Date →',
-      skip:       'No budget',
       cancel:     'Cancel',
       comment:    '💬 Rate Comments',
       commentSet: '💬 Rate Comments ✓',
@@ -82,6 +93,20 @@ const content = {
       hint:    'Tap a day to select the required start date',
       confirm: 'Add Trade',
       cancel:  'Cancel',
+    },
+    help: {
+      intro:       'Describe your job site and pick the trades you need — trade pros will see it and can apply.',
+      typeTip:     'Choose whether the work is at a home or at a business property.',
+      tradesTip:   'Tap a trade to add it with its budget, job hours and start date; tap it again to remove it.',
+      photoTip:    'Add a photo so trade pros can see the site before they apply.',
+      createTip:   'Saves the project and makes its trades visible to trade pros.',
+      budgetIntro: 'Set the budget, job hours and number of workers for this trade, then pick its start date.',
+      amountTip:   `Caps the total dollar amount you will pay for this trade (minimum $${MIN_AMOUNT}). You also enter the job hours.`,
+      hoursTip:    'Caps the total number of hours you will pay for this trade.',
+      commentTip:  'Optionally explain to trade pros how you set this rate.',
+      nextTip:     'Keeps this budget and moves on to choosing the start date.',
+      dateIntro:   'Pick the day you need this trade to start, then add it to the project.',
+      addTradeTip: 'Adds this trade to the project with the chosen budget and start date.',
     },
   },
   es: {
@@ -117,8 +142,13 @@ const content = {
       typeHours:  '⏱️ Horas Totales',
       amountHint: 'Monto máximo ($)',
       hoursHint:  'Total de horas',
+      jobHoursHint: 'Horas del trabajo (para el depósito)',
+      hoursNote:  'Las horas son obligatorias — el depósito es trabajadores × tarifa por hora × horas.',
+      errAmount:  `Ingresa un monto máximo de al menos $${MIN_AMOUNT}, o elige Horas Totales.`,
+      errHours:   'Ingresa las horas del trabajo — se necesitan para calcular el depósito.',
+      errWorkers: 'Ingresa el número de trabajadores (al menos 1).',
+      workersHint: 'Número de trabajadores',
       next:       'Siguiente: Elegir Fecha →',
-      skip:       'Sin presupuesto',
       cancel:     'Cancelar',
       comment:    '💬 Comentarios de Tarifa',
       commentSet: '💬 Comentarios de Tarifa ✓',
@@ -130,6 +160,20 @@ const content = {
       confirm: 'Agregar Oficio',
       cancel:  'Cancelar',
     },
+    help: {
+      intro:       'Describe tu obra y elige los oficios que necesitas — los profesionales la verán y podrán postularse.',
+      typeTip:     'Elige si el trabajo es en una vivienda o en un local comercial.',
+      tradesTip:   'Toca un oficio para agregarlo con su presupuesto, horas del trabajo y fecha de inicio; tócalo de nuevo para quitarlo.',
+      photoTip:    'Agrega una foto para que los profesionales vean la obra antes de postularse.',
+      createTip:   'Guarda el proyecto y hace visibles sus oficios para los profesionales.',
+      budgetIntro: 'Define el presupuesto, las horas del trabajo y el número de trabajadores para este oficio, y luego elige la fecha de inicio.',
+      amountTip:   `Limita el monto total en dólares que pagarás por este oficio (mínimo $${MIN_AMOUNT}). También ingresas las horas del trabajo.`,
+      hoursTip:    'Limita el total de horas que pagarás por este oficio.',
+      commentTip:  'Explica opcionalmente a los profesionales cómo fijaste esta tarifa.',
+      nextTip:     'Guarda este presupuesto y pasa a elegir la fecha de inicio.',
+      dateIntro:   'Elige el día en que necesitas que empiece este oficio y agrégalo al proyecto.',
+      addTradeTip: 'Agrega este oficio al proyecto con el presupuesto y la fecha elegidos.',
+    },
   },
 };
 
@@ -138,7 +182,12 @@ const inputCls =
 
 function BudgetBadge({ trade }) {
   if (trade.budgetType === 'amount' && trade.maxAmount)
-    return <span className="ml-1 text-[10px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 px-1 py-0.5 rounded">${trade.maxAmount}</span>;
+    return (
+      <>
+        <span className="ml-1 text-[10px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 px-1 py-0.5 rounded">${trade.maxAmount}</span>
+        {trade.totalHours ? <span className="ml-1 text-[10px] font-bold text-violet-600 bg-violet-50 border border-violet-200 px-1 py-0.5 rounded">{trade.totalHours}h</span> : null}
+      </>
+    );
   if (trade.budgetType === 'hours' && trade.totalHours)
     return <span className="ml-1 text-[10px] font-bold text-violet-600 bg-violet-50 border border-violet-200 px-1 py-0.5 rounded">{trade.totalHours}h</span>;
   return null;
@@ -154,6 +203,7 @@ export default function AddSiteModal({ onClose, onCreated }) {
   const t = content[lang];
   const tb = t.budget;
   const td = t.datePick;
+  const th = t.help;
 
   const today    = new Date();
   const todayKey = toDateKey(today.getFullYear(), today.getMonth(), today.getDate());
@@ -169,8 +219,10 @@ export default function AddSiteModal({ onClose, onCreated }) {
   // budget mini-modal (step 1)
   const [pendingTrade,  setPendingTrade]  = useState(null);
   const [budgetType,    setBudgetType]    = useState('amount');
-  const [budgetValue,   setBudgetValue]   = useState('');
+  const [budgetValue,   setBudgetValue]   = useState('');   // max $ amount ("amount" budget only)
+  const [hoursValue,    setHoursValue]    = useState('');   // job hours — always required
   const [workersValue,  setWorkersValue]  = useState('');
+  const [budgetError,   setBudgetError]   = useState('');
   const [rateComment,   setRateComment]   = useState('');
   const [commentOpen,   setCommentOpen]   = useState(false);
 
@@ -209,25 +261,38 @@ export default function AddSiteModal({ onClose, onCreated }) {
       setPendingTrade(name);
       setBudgetType('amount');
       setBudgetValue('');
+      setHoursValue('');
       setWorkersValue('');
+      setBudgetError('');
       setRateComment('');
     }
   };
 
-  const confirmBudget = (skip = false) => {
-    // rateComment is kept even when the budget itself is skipped — the
-    // explanation can be useful on its own ("priced on site visit", etc.).
-    const entry = { name: pendingTrade, assigned: false, budgetType: null, maxAmount: null, totalHours: null, workers_no: null, rateComment: rateComment.trim() };
-    if (!skip && budgetValue) {
-      const num = parseFloat(budgetValue);
-      if (!isNaN(num) && num > 0) {
-        entry.budgetType = budgetType;
-        if (budgetType === 'amount') entry.maxAmount  = num;
-        else                         entry.totalHours = num;
-      }
-    }
-    const w = parseInt(workersValue);
-    if (!isNaN(w) && w > 0) entry.workers_no = w;
+  // Job hours are mandatory on every trade: the deposit is workers × hourly
+  // rate × hours, so a trade without hours could be booked but never get a
+  // deposit — and the trade pro could not start work. A "$ amount" budget
+  // therefore asks for the hours too, and there is no "No budget" shortcut.
+  const confirmBudget = () => {
+    setBudgetError('');
+    const amount = parseFloat(budgetValue);
+    const hours  = parseFloat(hoursValue);
+    const w      = parseInt(workersValue);
+    // Same rules as the Manage Trades form (add and edit), so a trade that was
+    // accepted here can always be edited later without new demands.
+    if (budgetType === 'amount' && !(amount >= MIN_AMOUNT)) return setBudgetError(tb.errAmount);
+    if (!(hours > 0))                                       return setBudgetError(tb.errHours);
+    if (!(w >= MIN_WORKERS))                                return setBudgetError(tb.errWorkers);
+
+    const entry = {
+      name: pendingTrade, assigned: false,
+      budgetType,
+      maxAmount:  budgetType === 'amount' ? amount : null,
+      totalHours: hours,
+      // totalWorkingHrs is only meaningful when budgetType is 'hours'
+      totalWorkingHrs: budgetType === 'hours' ? hours * w : null,
+      workers_no: w,
+      rateComment: rateComment.trim(),
+    };
     setPendingTrade(null);
     setPendingDateEntry(entry);
     setSelectedDate(null);
@@ -290,6 +355,7 @@ export default function AddSiteModal({ onClose, onCreated }) {
             <div>
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-sky-100 text-sky-700 border border-sky-200 mb-2">{t.badge}</div>
               <h2 className="text-xl font-extrabold text-slate-800">{t.title}</h2>
+              <Intro>{th.intro}</Intro>
             </div>
             <button onClick={onClose} className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-700 transition text-lg">×</button>
           </div>
@@ -302,7 +368,7 @@ export default function AddSiteModal({ onClose, onCreated }) {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.type} <span className="text-red-400">{t.labels.required}</span></label>
+              <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.type} <span className="text-red-400">{t.labels.required}</span><InfoTip text={th.typeTip} side="bottom" /></label>
               <div className="flex gap-3">
                 {['residential', 'commercial'].map((tp) => (
                   <button key={tp} type="button" onClick={() => setForm((f) => ({ ...f, type: tp }))}
@@ -355,7 +421,7 @@ export default function AddSiteModal({ onClose, onCreated }) {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.trades} <span className="text-red-400">{t.labels.required}</span></label>
+              <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.trades} <span className="text-red-400">{t.labels.required}</span><InfoTip text={th.tradesTip} /></label>
               <div className="flex flex-wrap gap-2 mt-1">
                 {TRADE_PROFESSIONALITIES.map((item) => {
                   const tradeObj = trades.find((x) => x.name === item);
@@ -385,10 +451,12 @@ export default function AddSiteModal({ onClose, onCreated }) {
                     className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/50 text-white text-sm flex items-center justify-center hover:bg-black/70 transition">×</button>
                 </div>
               ) : (
+                <Tip text={th.photoTip} block>
                 <button type="button" onClick={() => photoInputRef.current.click()}
                   className="w-full border-2 border-dashed border-amber-200 rounded-2xl py-8 text-center text-sm text-amber-600 hover:border-amber-400 hover:bg-amber-50 transition-all">
                   <span className="text-2xl block mb-1">📷</span>{t.photoHint}
                 </button>
+                </Tip>
               )}
               <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhoto} />
             </div>
@@ -397,10 +465,12 @@ export default function AddSiteModal({ onClose, onCreated }) {
           </form>
 
           <div className="px-8 py-5 border-t border-slate-100 flex gap-3 flex-shrink-0">
+            <Tip text={th.createTip} className="flex-1">
             <button onClick={handleSubmit} disabled={loading}
               className="flex-1 bg-gradient-to-r from-amber-500 to-sky-400 hover:from-amber-400 disabled:opacity-60 text-white font-semibold py-3 rounded-2xl shadow shadow-amber-200 transition-all active:scale-[0.99] text-sm">
               {loading ? t.btn.creating : t.btn.create}
             </button>
+            </Tip>
             <button onClick={onClose} className="px-6 py-3 rounded-2xl border border-slate-200 text-slate-500 hover:bg-slate-50 font-medium text-sm transition">{t.btn.cancel}</button>
           </div>
         </div>
@@ -427,32 +497,54 @@ export default function AddSiteModal({ onClose, onCreated }) {
 
             <div className="px-6 pt-4 pb-2">
               <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-0.5">{tb.title}</p>
-              <p className="text-base font-extrabold text-slate-800 mb-4">{pendingTrade}</p>
+              <p className="text-base font-extrabold text-slate-800">{pendingTrade}</p>
+              <Intro className="mb-4">{th.budgetIntro}</Intro>
 
               <div className="flex gap-2 mb-4">
+                <Tip text={th.amountTip} className="flex-1">
                 <button type="button" onClick={() => setBudgetType('amount')}
                   className={`flex-1 py-2 rounded-xl text-xs font-bold border-2 transition ${budgetType === 'amount' ? 'bg-emerald-50 border-emerald-400 text-emerald-700' : 'bg-white border-slate-200 text-slate-500 hover:border-emerald-300'}`}>
                   {tb.typeAmount}
                 </button>
+                </Tip>
+                <Tip text={th.hoursTip} className="flex-1">
                 <button type="button" onClick={() => setBudgetType('hours')}
                   className={`flex-1 py-2 rounded-xl text-xs font-bold border-2 transition ${budgetType === 'hours' ? 'bg-violet-50 border-violet-400 text-violet-700' : 'bg-white border-slate-200 text-slate-500 hover:border-violet-300'}`}>
                   {tb.typeHours}
                 </button>
+                </Tip>
               </div>
 
-              <div className="relative mb-3">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm select-none">
-                  {budgetType === 'amount' ? '$' : '⏱'}
-                </span>
+              {/* Max $ amount — "amount" budget only */}
+              {budgetType === 'amount' && (
+                <div className="relative mb-3">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm select-none">$</span>
+                  <input
+                    type="number" min="0" step="0.01"
+                    value={budgetValue} onChange={(e) => setBudgetValue(e.target.value)}
+                    placeholder={tb.amountHint}
+                    aria-label={tb.amountHint}
+                    className="w-full pl-8 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-300 transition"
+                    autoFocus
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); confirmBudget(); } }}
+                  />
+                </div>
+              )}
+
+              {/* Job hours — always required (the deposit is calculated from them) */}
+              <div className="relative mb-1">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm select-none">⏱</span>
                 <input
-                  type="number" min="0" step={budgetType === 'amount' ? '0.01' : '1'}
-                  value={budgetValue} onChange={(e) => setBudgetValue(e.target.value)}
-                  placeholder={budgetType === 'amount' ? tb.amountHint : tb.hoursHint}
+                  type="number" min="0" step="0.5"
+                  value={hoursValue} onChange={(e) => setHoursValue(e.target.value)}
+                  placeholder={budgetType === 'amount' ? tb.jobHoursHint : tb.hoursHint}
+                  aria-label={budgetType === 'amount' ? tb.jobHoursHint : tb.hoursHint}
                   className="w-full pl-8 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-300 transition"
-                  autoFocus
-                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); confirmBudget(false); } }}
+                  autoFocus={budgetType === 'hours'}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); confirmBudget(); } }}
                 />
               </div>
+              <p className="text-[11px] text-slate-400 mb-3"><span className="text-red-400">*</span> {tb.hoursNote}</p>
 
               {/* Workers needed */}
               <div className="relative mb-5">
@@ -460,13 +552,16 @@ export default function AddSiteModal({ onClose, onCreated }) {
                 <input
                   type="number" min="1" step="1"
                   value={workersValue} onChange={(e) => setWorkersValue(e.target.value)}
-                  placeholder={lang === 'es' ? 'Número de trabajadores' : 'Number of workers'}
+                  placeholder={tb.workersHint}
+                  aria-label={tb.workersHint}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); confirmBudget(); } }}
                   className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-300 transition"
                 />
               </div>
 
               {/* Free-text explanation of how this rate was set — travels with the
                   trade entry and is shown read-only to trade pros on job cards. */}
+              <Tip text={th.commentTip} block>
               <button
                 type="button"
                 onClick={() => setCommentOpen(true)}
@@ -478,17 +573,21 @@ export default function AddSiteModal({ onClose, onCreated }) {
               >
                 {rateComment.trim() ? tb.commentSet : tb.comment}
               </button>
+              </Tip>
             </div>
 
+            {budgetError && (
+              <p role="alert" className="mx-6 mb-2 text-xs font-semibold text-red-500 bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-center">
+                ⚠️ {budgetError}
+              </p>
+            )}
             <div className="px-6 pb-5 flex gap-2">
-              <button type="button" onClick={() => confirmBudget(false)}
+              <Tip text={th.nextTip} className="flex-1">
+              <button type="button" onClick={() => confirmBudget()}
                 className="flex-1 bg-gradient-to-r from-sky-500 to-sky-400 hover:from-sky-400 text-white font-semibold py-2.5 rounded-xl text-sm shadow shadow-sky-200 transition-all active:scale-[0.98]">
                 {tb.next}
               </button>
-              <button type="button" onClick={() => confirmBudget(true)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 font-medium text-sm transition" title="Add without budget">
-                {tb.skip}
-              </button>
+              </Tip>
               <button type="button" onClick={() => setPendingTrade(null)}
                 className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 font-medium text-sm transition">
                 {tb.cancel}
@@ -529,6 +628,7 @@ export default function AddSiteModal({ onClose, onCreated }) {
               </div>
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-sky-100 text-sky-700 border border-sky-200 mb-1.5">{td.badge}</div>
               <h3 className="text-base font-extrabold text-slate-800">{td.title(pendingDateEntry.name)}</h3>
+              <Intro>{th.dateIntro}</Intro>
             </div>
 
             <div className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-sky-500 to-sky-400">
@@ -576,10 +676,12 @@ export default function AddSiteModal({ onClose, onCreated }) {
             </div>
 
             <div className="px-4 pb-5 pt-2 flex gap-2">
+              <Tip text={th.addTradeTip} className="flex-1">
               <button type="button" onClick={confirmWithDate} disabled={!selectedDate}
                 className="flex-1 bg-gradient-to-r from-sky-500 to-emerald-400 hover:from-sky-400 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold py-3 rounded-2xl text-sm shadow shadow-sky-200 transition-all active:scale-[0.98]">
                 {td.confirm}
               </button>
+              </Tip>
               <button type="button" onClick={() => setPendingDateEntry(null)}
                 className="px-5 py-3 rounded-2xl border border-slate-200 text-slate-500 hover:bg-slate-50 font-medium text-sm transition">
                 {td.cancel}

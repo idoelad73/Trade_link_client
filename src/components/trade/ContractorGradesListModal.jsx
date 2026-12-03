@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { submitContractorGrade } from '../../api/trade.js';
 import ContractorGradeModal from './ContractorGradeModal.jsx';
+import Intro from '../shared/Intro.jsx';
+import Tip from '../shared/Tip.jsx';
 
 const STARS = { 1:'⭐', 2:'⭐⭐', 3:'⭐⭐⭐', 4:'⭐⭐⭐⭐', 5:'⭐⭐⭐⭐⭐' };
 
@@ -29,6 +31,7 @@ export default function ContractorGradesListModal({ contractors: initialContract
         <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-slate-100 flex-shrink-0">
           <div>
             <h2 className="font-extrabold text-slate-800 text-base">⭐ Rate Contractors</h2>
+            <Intro>These are contractors you recently worked for — tap Rate next to each one to leave a star rating.</Intro>
             <p className="text-xs text-slate-400 mt-0.5">
               {contractors.length > 0
                 ? `${contractors.length} contractor${contractors.length !== 1 ? 's' : ''} to rate`
@@ -61,6 +64,7 @@ export default function ContractorGradesListModal({ contractors: initialContract
                     {submittedGrade ? (
                       <span className="text-sm">{STARS[submittedGrade]}</span>
                     ) : (
+                      <Tip text="Opens a short form to give this contractor 1–5 stars and an optional review." className="flex-shrink-0">
                       <button
                         type="button"
                         onClick={() => setGrading(c)}
@@ -68,6 +72,7 @@ export default function ContractorGradesListModal({ contractors: initialContract
                       >
                         ⭐ Rate
                       </button>
+                      </Tip>
                     )}
                   </div>
                 );

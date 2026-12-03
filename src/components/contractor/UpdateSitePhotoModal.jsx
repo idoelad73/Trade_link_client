@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { updateSite } from '../../api/contractor.js';
 import useUIStore from '../../stores/uiStore.js';
+import Intro from '../shared/Intro.jsx';
+import Tip from '../shared/Tip.jsx';
 
 const content = {
   en: {
@@ -14,6 +16,9 @@ const content = {
     remove:   'Remove',
     btn:      { save: 'Save Photo', saving: 'Uploading…', cancel: 'Cancel' },
     error:    'Upload failed. Please try again.',
+    intro:    'Choose a new picture for this project — it replaces the current photo that trade pros see.',
+    pickTip:  'Opens your files so you can choose an image; you can also drop one here.',
+    saveTip:  'Uploads the new photo and replaces the current one on the project.',
   },
   es: {
     badge:    '📷 Actualizar Foto',
@@ -26,6 +31,9 @@ const content = {
     remove:   'Quitar',
     btn:      { save: 'Guardar Foto', saving: 'Subiendo…', cancel: 'Cancelar' },
     error:    'Error al subir. Inténtalo de nuevo.',
+    intro:    'Elige una nueva imagen para este proyecto — reemplaza la foto actual que ven los profesionales.',
+    pickTip:  'Abre tus archivos para elegir una imagen; también puedes soltarla aquí.',
+    saveTip:  'Sube la nueva foto y reemplaza la actual en el proyecto.',
   },
 };
 
@@ -99,6 +107,7 @@ export default function UpdateSitePhotoModal({ site, onClose, onUpdated }) {
               {t.badge}
             </div>
             <h2 className="text-lg font-extrabold text-slate-800 leading-tight">{t.title(site.name)}</h2>
+            <Intro>{t.intro}</Intro>
           </div>
           <button
             onClick={onClose}
@@ -141,6 +150,7 @@ export default function UpdateSitePhotoModal({ site, onClose, onUpdated }) {
                 <p className="absolute bottom-3 left-3 text-white text-xs font-medium opacity-80 truncate max-w-[80%]">{file.name}</p>
               </div>
             ) : (
+              <Tip text={t.pickTip} block>
               <button
                 type="button"
                 onClick={() => inputRef.current.click()}
@@ -157,6 +167,7 @@ export default function UpdateSitePhotoModal({ site, onClose, onUpdated }) {
                 <span className="text-sm font-semibold text-slate-600">{t.hint}</span>
                 <span className="text-xs text-slate-400">{t.hint2}</span>
               </button>
+              </Tip>
             )}
 
             <input
@@ -175,6 +186,7 @@ export default function UpdateSitePhotoModal({ site, onClose, onUpdated }) {
 
         {/* Footer */}
         <div className="px-8 py-5 border-t border-slate-100 flex gap-3">
+          <Tip text={t.saveTip} className="flex-1">
           <button
             onClick={handleSave}
             disabled={!file || saving}
@@ -187,6 +199,7 @@ export default function UpdateSitePhotoModal({ site, onClose, onUpdated }) {
               </span>
             ) : t.btn.save}
           </button>
+          </Tip>
           <button
             onClick={onClose}
             className="px-6 py-3 rounded-2xl border border-slate-200 text-slate-500 hover:bg-slate-50 font-medium text-sm transition"

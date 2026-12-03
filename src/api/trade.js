@@ -19,6 +19,8 @@ export const applyToJob       = (siteId, lang, date, workers_no = 1) => api.post
 export const requestReschedule = (siteId, newDate)   => api.post('/trade/reschedule', { siteId, newDate }).then(r => r.data);
 export const removeBooking     = (siteId)            => api.delete('/trade/bookings', { data: { siteId } }).then(r => r.data);
 export const getTradeChatBySite = (siteId) => api.get(`/chat/trade/${siteId}`).then(r => r.data);
+// Direct (no-project) chat with a contractor — for quick-search bookings
+export const getTradeDirectChat = (contractorId) => api.get(`/chat/trade/direct/${contractorId}`).then(r => r.data);
 export const uploadChatFile     = (formData) => api.post('/chat/upload', formData, { headers: { 'Content-Type': 'multipart/form-data' } }).then(r => r.data);
 export const getMyReceipts           = (params = {}) => api.get('/trade/receipts', { params }).then(r => r.data.receipts);
 // Picker options for the receipts search bar

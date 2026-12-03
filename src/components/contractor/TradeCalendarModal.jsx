@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { getTradeBusyDays, askAvailability } from '../../api/contractor.js';
 import useUIStore from '../../stores/uiStore.js';
 import { toast } from '../../utils/toast.js';
+import Intro from '../shared/Intro.jsx';
+import Tip, { InfoTip } from '../shared/Tip.jsx';
 
 const DAYS = {
   en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
@@ -41,8 +43,17 @@ const content = {
       send:               'Send Request',
       cancel:             'Cancel',
       validation:         'Please enter both workers and hours.',
+      intro:              'The pro sees these numbers with your date and can accept or decline.',
+      workersTip:         'How many people you need from this pro on that day.',
+      hoursTip:           'Total hours of work; used to estimate the cost and the deposit.',
+      sendTip:            'Sends the date, workers and hours to the pro — nothing is charged yet.',
     },
     toast:      (name) => `✅ Availability request sent to ${name}`,
+    intro:      'Green days are free — pick one and ask this pro if they can work for you that day.',
+    daysTip:    'Only green days can be picked; tap the selected day again to clear it.',
+    askTip:     'Sends your chosen date to the pro so they can confirm they are available.',
+    confirmIntro: 'The pro will be asked to confirm this date for your project; nothing is charged yet.',
+    confirmTip: 'Sends the request now; you will be notified when the pro answers.',
   },
   es: {
     badge:      '📅 Calendario de Disponibilidad',
@@ -72,8 +83,17 @@ const content = {
       send:               'Enviar Solicitud',
       cancel:             'Cancelar',
       validation:         'Por favor ingresa trabajadores y horas.',
+      intro:              'El profesional verá estos datos junto con tu fecha y podrá aceptar o rechazar.',
+      workersTip:         'Cuántas personas necesitas de este profesional ese día.',
+      hoursTip:           'Horas totales de trabajo; se usan para estimar el costo y el depósito.',
+      sendTip:            'Envía la fecha, trabajadores y horas al profesional; aún no se cobra nada.',
     },
     toast:      (name) => `✅ Solicitud enviada a ${name}`,
+    intro:      'Los días verdes están libres: elige uno y pregunta a este profesional si puede trabajar para ti ese día.',
+    daysTip:    'Solo se pueden elegir días verdes; toca de nuevo el día elegido para quitarlo.',
+    askTip:     'Envía la fecha elegida al profesional para que confirme si está disponible.',
+    confirmIntro: 'Se pedirá al profesional que confirme esta fecha para tu proyecto; aún no se cobra nada.',
+    confirmTip: 'Envía la solicitud ahora; recibirás un aviso cuando el profesional responda.',
   },
 };
 
@@ -96,7 +116,7 @@ function formatDisplay(dateKey, lang) {
   });
 }
 
-export default function TradeCalendarModal({ tradeId, siteName, siteAddress, siteId, tradeName = '', workersNo = 0, mySiteNames = [], requiredDate = null, onClose }) {
+export default function TradeCalendarModal({ tradeId, siteName, siteAddress, siteId, sourceSiteId = null, tradeName = '', workersNo = 0, mySiteNames = [], requiredDate = null, onClose }) {
   const lang = useUIStore((s) => s.lang);
   const t    = content[lang];
 
@@ -176,7 +196,7 @@ export default function TradeCalendarModal({ tradeId, siteName, siteAddress, sit
     setDuplicateInfo(null);
     setSending(true);
     try {
-      await askAvailability(tradeId, selectedKey, siteName, siteAddress, lang, siteId, tradeName, workers, hours);
+      await askAvailability(tradeId, selectedKey, siteName, siteAddress, lang, siteId, tradeName, workers, hours, sourceSiteId);
       setSent(true);
       toast.success(t.toast(pro?.fullName ?? ''), { duration: 5000 });
       setTimeout(onClose, 800);
@@ -233,6 +253,7 @@ export default function TradeCalendarModal({ tradeId, siteName, siteAddress, sit
               <h2 className="text-base font-extrabold text-slate-800 leading-tight">
                 {pro ? t.subtitle(pro.fullName) : '…'}
               </h2>
+              <Intro tone="sky">{t.intro}</Intro>
             </div>
           </div>
           <button
@@ -269,6 +290,7 @@ export default function TradeCalendarModal({ tradeId, siteName, siteAddress, sit
                 <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-red-500" /><span className="text-xs text-slate-500 font-medium">{t.legend.booked}</span></div>
                 <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full border-2 border-sky-400" /><span className="text-xs text-slate-500 font-medium">{t.legend.today}</span></div>
                 <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-amber-400" /><span className="text-xs text-slate-500 font-medium">{t.legend.selected}</span></div>
+                <InfoTip text={t.daysTip} side="bottom" />
               </div>
 
               {/* Day names */}
@@ -363,6 +385,7 @@ export default function TradeCalendarModal({ tradeId, siteName, siteAddress, sit
                   </div>
                 )}
 
+                <Tip text={t.askTip} block>
                 <button
                   onClick={handleAsk}
                   disabled={!selectedKey || sending || sent}
@@ -380,6 +403,7 @@ export default function TradeCalendarModal({ tradeId, siteName, siteAddress, sit
                     </span>
                   ) : sent ? t.sent : t.askBtn}
                 </button>
+                </Tip>
               </div>
             </>
           )}
@@ -397,6 +421,7 @@ export default function TradeCalendarModal({ tradeId, siteName, siteAddress, sit
           <div className="px-6 pt-6 pb-2 text-center">
             <div className="w-12 h-12 rounded-2xl bg-sky-50 border border-sky-100 flex items-center justify-center text-2xl mx-auto mb-3">📅</div>
             <h3 className="text-base font-extrabold text-slate-800 mb-1">{t.confirm.title}</h3>
+            <Intro tone="sky" className="mb-2">{t.confirmIntro}</Intro>
             <p className="text-xs text-slate-400 mb-4">{t.confirm.body()}</p>
             <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mb-5">
               <p className="text-sm font-bold text-amber-700">
@@ -406,12 +431,14 @@ export default function TradeCalendarModal({ tradeId, siteName, siteAddress, sit
           </div>
 
           <div className="px-6 pb-6 flex gap-2">
+            <Tip text={t.confirmTip} className="flex-1">
             <button
               onClick={handleConfirm}
               className="flex-1 bg-gradient-to-r from-sky-500 to-sky-400 hover:from-sky-400 text-white font-bold py-2.5 rounded-xl text-sm shadow shadow-sky-200 transition-all active:scale-[0.98]"
             >
               {t.confirm.approve}
             </button>
+            </Tip>
             <button
               onClick={() => setConfirmOpen(false)}
               className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 font-medium text-sm transition"
@@ -433,6 +460,7 @@ export default function TradeCalendarModal({ tradeId, siteName, siteAddress, sit
           <div className="px-6 pt-6 pb-2 text-center">
             <div className="w-12 h-12 rounded-2xl bg-sky-50 border border-sky-100 flex items-center justify-center text-2xl mx-auto mb-3">👷</div>
             <h3 className="text-base font-extrabold text-slate-800 mb-1">{t.jobDetails.title}</h3>
+            <Intro tone="sky" className="mb-2">{t.jobDetails.intro}</Intro>
             <p className="text-xs text-slate-400 mb-3">{t.jobDetails.subtitle}</p>
 
             {/* Selected date chip */}
@@ -443,7 +471,7 @@ export default function TradeCalendarModal({ tradeId, siteName, siteAddress, sit
             {/* Inputs */}
             <div className="space-y-3 text-left mb-2">
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">{t.jobDetails.workers}</label>
+                <label className="block text-xs font-bold text-slate-600 mb-1">{t.jobDetails.workers}<InfoTip text={t.jobDetails.workersTip} /></label>
                 <input
                   type="number"
                   min="1"
@@ -455,7 +483,7 @@ export default function TradeCalendarModal({ tradeId, siteName, siteAddress, sit
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">{t.jobDetails.hours}</label>
+                <label className="block text-xs font-bold text-slate-600 mb-1">{t.jobDetails.hours}<InfoTip text={t.jobDetails.hoursTip} /></label>
                 <input
                   type="number"
                   min="0.5"
@@ -473,6 +501,7 @@ export default function TradeCalendarModal({ tradeId, siteName, siteAddress, sit
           </div>
 
           <div className="px-6 pb-6 flex gap-2 mt-2">
+            <Tip text={t.jobDetails.sendTip} className="flex-1">
             <button
               onClick={handleConfirmDirect}
               disabled={sending}
@@ -485,6 +514,7 @@ export default function TradeCalendarModal({ tradeId, siteName, siteAddress, sit
                 </span>
               ) : t.jobDetails.send}
             </button>
+            </Tip>
             <button
               onClick={() => setJobDetailsOpen(false)}
               className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 font-medium text-sm transition"

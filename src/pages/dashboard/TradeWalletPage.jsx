@@ -4,6 +4,8 @@ import useUIStore from '../../stores/uiStore.js';
 import { getWallet } from '../../api/tradeWallet.js';
 import PayoutModal from '../../components/trade/PayoutModal.jsx';
 import VerifyIdentityCard from '../../components/trade/VerifyIdentityCard.jsx';
+import Intro from '../../components/shared/Intro.jsx';
+import Tip, { InfoTip } from '../../components/shared/Tip.jsx';
 
 // Trade pro wallet: job earnings (after TradeLink's commission) collect in the
 // pro's own Stripe account; "Payout" sends the available balance to their bank.
@@ -35,6 +37,17 @@ const content = {
     loadError: 'Could not load your wallet. Please try again.',
     retry:     'Try again',
     hrs:       'h',
+    intro:     'Press Payout to send the money that is ready to your bank; the list below shows what each job earned you.',
+    tips: {
+      back:      'Returns to your trade pro dashboard.',
+      payout:    'Sends all money available in your wallet to your bank — usually arrives in 1–2 business days.',
+      available: 'Money you can send to your bank right now.',
+      pending:   'Card payments take about 2 business days to clear at Stripe before you can pay them out.',
+      onHold:    "Approved work the contractor's payment has not fully covered yet; it moves to your wallet once collected.",
+      earned:    'Everything you have earned on TradeLink, after commission.',
+      fee:       "TradeLink's commission, taken out of the job total.",
+      status:    'Shows whether the money for each job is ready to pay out or still being collected from the contractor.',
+    },
   },
   es: {
     back:      '← Panel',
@@ -63,6 +76,17 @@ const content = {
     loadError: 'No se pudo cargar tu billetera. Inténtalo de nuevo.',
     retry:     'Reintentar',
     hrs:       'h',
+    intro:     'Presiona Retirar para enviar a tu banco el dinero disponible; la lista de abajo muestra lo que ganaste en cada trabajo.',
+    tips: {
+      back:      'Vuelve a tu panel de profesional.',
+      payout:    'Envía todo el dinero disponible en tu billetera a tu banco; normalmente llega en 1–2 días hábiles.',
+      available: 'Dinero que puedes enviar a tu banco ahora mismo.',
+      pending:   'Los pagos con tarjeta tardan unos 2 días hábiles en liberarse en Stripe antes de poder retirarlos.',
+      onHold:    'Trabajo aprobado que el pago del contratista aún no cubre por completo; pasa a tu billetera al cobrarse.',
+      earned:    'Todo lo que has ganado en TradeLink, después de la comisión.',
+      fee:       'La comisión de TradeLink, descontada del total del trabajo.',
+      status:    'Indica si el dinero de cada trabajo ya se puede retirar o aún se está cobrando al contratista.',
+    },
   },
 };
 
@@ -117,9 +141,11 @@ export default function TradeWalletPage() {
     <div className="min-h-screen bg-gradient-to-br from-sky-50 via-yellow-50 to-amber-50 font-sans text-slate-800">
       {/* Top bar */}
       <div className="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-sky-100 shadow-sm px-4 sm:px-8 py-3 flex items-center gap-4">
+        <Tip text={t.tips.back} side="bottom">
         <button onClick={() => navigate('/dashboard/trade')} className="flex items-center gap-2 text-sky-600 hover:text-sky-500 font-semibold text-sm transition">
           {t.back}
         </button>
+        </Tip>
         <div className="h-5 w-px bg-slate-200" />
         <div className="flex items-center gap-2">
           <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-sky-400 to-amber-400 flex items-center justify-center shadow">
@@ -133,6 +159,7 @@ export default function TradeWalletPage() {
         <div>
           <h1 className="text-2xl font-extrabold text-slate-800">💰 {t.title}</h1>
           <p className="text-sm text-slate-500 mt-0.5">{t.subtitle}</p>
+          <Intro tone="sky">{t.intro}</Intro>
         </div>
 
         {loading ? (
@@ -175,7 +202,7 @@ export default function TradeWalletPage() {
               <div className="absolute -bottom-20 -left-10 w-56 h-56 rounded-full bg-white/10" />
               <div className="relative flex flex-col sm:flex-row sm:items-end gap-6">
                 <div className="flex-1">
-                  <p className="text-xs font-semibold uppercase tracking-widest text-white/80">{t.available}</p>
+                  <p className="text-xs font-semibold uppercase tracking-widest text-white/80">{t.available}<InfoTip text={t.tips.available} side="bottom" /></p>
                   <p className="text-4xl sm:text-5xl font-extrabold mt-1 tabular-nums" data-testid="wallet-available">{amountOrDash(wallet.available)}</p>
                   {/* Bank unknown while the provider is unreachable — don't claim "no bank yet" */}
                   {(wallet.bank || !wallet.stripeUnavailable) && (
@@ -184,6 +211,7 @@ export default function TradeWalletPage() {
                     </p>
                   )}
                 </div>
+                <Tip text={t.tips.payout} className="w-full sm:w-auto">
                 <button
                   onClick={() => setPayoutOpen(true)}
                   disabled={!canPayout}
@@ -191,15 +219,16 @@ export default function TradeWalletPage() {
                 >
                   💸 {t.payout}
                 </button>
+                </Tip>
               </div>
               <div className="relative grid grid-cols-3 gap-3 mt-6">
                 {[
-                  { label: t.pending, value: wallet.pending },
-                  { label: t.onHold,  value: wallet.onHold },
-                  { label: t.earned,  value: wallet.earned },
+                  { label: t.pending, value: wallet.pending, tip: t.tips.pending },
+                  { label: t.onHold,  value: wallet.onHold,  tip: t.tips.onHold },
+                  { label: t.earned,  value: wallet.earned,  tip: t.tips.earned },
                 ].map((s) => (
                   <div key={s.label} className="rounded-2xl bg-white/15 backdrop-blur px-3 py-2.5">
-                    <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide leading-tight text-white/80 min-h-[2.5em] sm:min-h-0">{s.label}</p>
+                    <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide leading-tight text-white/80 min-h-[2.5em] sm:min-h-0">{s.label}<InfoTip text={s.tip} /></p>
                     <p className="text-base sm:text-lg font-extrabold tabular-nums">{amountOrDash(s.value)}</p>
                   </div>
                 ))}
@@ -227,9 +256,9 @@ export default function TradeWalletPage() {
                           <th className="px-3 py-3 font-semibold">{t.cols.contractor}</th>
                           <th className="px-3 py-3 font-semibold text-right">{t.cols.hours}</th>
                           <th className="px-3 py-3 font-semibold text-right">{t.cols.total}</th>
-                          <th className="px-3 py-3 font-semibold text-right">{t.cols.fee}</th>
+                          <th className="px-3 py-3 font-semibold text-right">{t.cols.fee}<InfoTip text={t.tips.fee} side="bottom" /></th>
                           <th className="px-3 py-3 font-semibold text-right">{t.cols.amount}</th>
-                          <th className="px-6 py-3 font-semibold">{t.cols.status}</th>
+                          <th className="px-6 py-3 font-semibold">{t.cols.status}<InfoTip text={t.tips.status} side="bottom" /></th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">

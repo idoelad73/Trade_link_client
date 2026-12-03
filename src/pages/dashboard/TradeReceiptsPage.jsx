@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { jsPDF } from 'jspdf';
 import useUIStore from '../../stores/uiStore.js';
 import { getMyReceipts, getReceiptFilters } from '../../api/trade.js';
+import Intro from '../../components/shared/Intro.jsx';
+import Tip, { InfoTip } from '../../components/shared/Tip.jsx';
 
 const content = {
   en: {
@@ -27,6 +29,18 @@ const content = {
       no_contractors: 'No contractors with orders yet',
       no_sites: 'No projects yet',
     },
+    intro: 'Every job you were paid for has a receipt here — filter the list, preview a receipt or download it as a PDF.',
+    modalIntro: 'Your payment record for this job; download it as a PDF to keep for taxes or your own books.',
+    tips: {
+      back:       'Returns to your trade pro dashboard.',
+      contractor: 'Show only receipts from jobs for this contractor.',
+      site:       'Show only receipts for work at this project.',
+      from:       'Show only receipts dated on or after this day.',
+      to:         'Show only receipts dated on or before this day.',
+      clear:      'Removes all filters and shows every receipt again.',
+      preview:    'Opens the full receipt on screen.',
+      download:   'Saves this receipt to your device as a PDF file.',
+    },
   },
   es: {
     title: 'Mis Recibos',
@@ -49,6 +63,18 @@ const content = {
       active: 'Filtros activos',
       no_contractors: 'Aún no hay contratistas con órdenes',
       no_sites: 'Aún no hay proyectos',
+    },
+    intro: 'Cada trabajo que te pagaron tiene aquí su recibo — filtra la lista, ve un recibo o descárgalo en PDF.',
+    modalIntro: 'Tu comprobante de pago de este trabajo; descárgalo en PDF para tus impuestos o tus propias cuentas.',
+    tips: {
+      back:       'Vuelve a tu panel de profesional.',
+      contractor: 'Muestra solo recibos de trabajos para este contratista.',
+      site:       'Muestra solo recibos de trabajos en este proyecto.',
+      from:       'Muestra solo recibos con fecha de este día en adelante.',
+      to:         'Muestra solo recibos con fecha hasta este día.',
+      clear:      'Quita todos los filtros y vuelve a mostrar todos los recibos.',
+      preview:    'Abre el recibo completo en pantalla.',
+      download:   'Guarda este recibo en tu dispositivo como archivo PDF.',
     },
   },
 };
@@ -164,6 +190,7 @@ function ReceiptModal({ r, t, onClose }) {
             <div>
               <p className="text-xs font-semibold uppercase tracking-widest opacity-80 mb-1">TradeLink</p>
               <h2 className="text-xl sm:text-2xl font-extrabold">{t.modal.title}</h2>
+              <Intro tone="white">{t.modalIntro}</Intro>
               <p className="text-sm opacity-75 mt-0.5">{fmtDate(r.date)}</p>
             </div>
             <div className="text-right flex-shrink-0">
@@ -222,9 +249,11 @@ function ReceiptModal({ r, t, onClose }) {
           <button onClick={onClose} className="flex-1 py-3 rounded-2xl border border-slate-200 text-slate-600 font-semibold text-sm hover:bg-slate-50 transition">
             {t.modal.close}
           </button>
+          <Tip text={t.tips.download} className="flex-1">
           <button onClick={() => generatePDF(r)} className="flex-1 py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-500 text-white font-semibold text-sm hover:opacity-90 transition shadow-lg shadow-sky-100 flex items-center justify-center gap-2">
             ⬇️ {t.modal.download}
           </button>
+          </Tip>
         </div>
       </div>
     </div>
@@ -279,7 +308,7 @@ function SearchPanel({ t, onSearch, loading }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {/* Contractor — only those this trade pro has orders with */}
         <div>
-          <label className="text-xs font-semibold text-slate-400 uppercase tracking-wide block mb-1">{s.label_contractor}</label>
+          <label className="text-xs font-semibold text-slate-400 uppercase tracking-wide block mb-1">{s.label_contractor}<InfoTip text={t.tips.contractor} /></label>
           <div className="relative">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none">🏗️</span>
             <select
@@ -302,7 +331,7 @@ function SearchPanel({ t, onSearch, loading }) {
 
         {/* Project / site — the sites this trade pro actually worked */}
         <div>
-          <label className="text-xs font-semibold text-slate-400 uppercase tracking-wide block mb-1">{s.label_site}</label>
+          <label className="text-xs font-semibold text-slate-400 uppercase tracking-wide block mb-1">{s.label_site}<InfoTip text={t.tips.site} /></label>
           <div className="relative">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none">📍</span>
             <select
@@ -327,7 +356,7 @@ function SearchPanel({ t, onSearch, loading }) {
       {/* Date range */}
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="text-xs font-semibold text-slate-400 uppercase tracking-wide block mb-1">{s.label_from}</label>
+          <label className="text-xs font-semibold text-slate-400 uppercase tracking-wide block mb-1">{s.label_from}<InfoTip text={t.tips.from} /></label>
           <input
             type="date"
             value={dateFrom}
@@ -336,7 +365,7 @@ function SearchPanel({ t, onSearch, loading }) {
           />
         </div>
         <div>
-          <label className="text-xs font-semibold text-slate-400 uppercase tracking-wide block mb-1">{s.label_to}</label>
+          <label className="text-xs font-semibold text-slate-400 uppercase tracking-wide block mb-1">{s.label_to}<InfoTip text={t.tips.to} /></label>
           <input
             type="date"
             value={dateTo}
@@ -352,12 +381,14 @@ function SearchPanel({ t, onSearch, loading }) {
           {loading && (
             <span className="w-3.5 h-3.5 border-2 border-sky-300 border-t-sky-500 rounded-full animate-spin" />
           )}
+          <Tip text={t.tips.clear}>
           <button
             onClick={handleClear}
             className="px-5 py-2 rounded-xl border border-slate-200 text-slate-500 font-semibold text-sm hover:bg-slate-50 transition"
           >
             ✕ {s.btn_clear}
           </button>
+          </Tip>
         </div>
       )}
     </div>
@@ -389,7 +420,7 @@ export default function TradeReceiptsPage() {
 
       <div className="bg-white/80 backdrop-blur-sm border-b border-slate-100 px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between sticky top-0 z-10 gap-2">
         <div className="flex items-center gap-2 sm:gap-4 min-w-0">
-          <button onClick={() => navigate('/dashboard/trade')} className="text-sm font-semibold text-sky-600 hover:text-sky-700 transition flex-shrink-0">{t.back}</button>
+          <Tip text={t.tips.back} side="bottom" className="flex-shrink-0"><button onClick={() => navigate('/dashboard/trade')} className="text-sm font-semibold text-sky-600 hover:text-sky-700 transition flex-shrink-0">{t.back}</button></Tip>
           <div className="h-5 w-px bg-slate-200 flex-shrink-0" />
           <h1 className="text-base sm:text-lg font-extrabold text-slate-800 truncate">🧾 {t.title}</h1>
         </div>
@@ -397,6 +428,7 @@ export default function TradeReceiptsPage() {
       </div>
 
       <div className="max-w-5xl mx-auto px-4 py-6 sm:py-8">
+        <Intro className="!mt-0 mb-4">{t.intro}</Intro>
 
         <SearchPanel t={t} onSearch={fetchReceipts} loading={loading} />
 
@@ -457,12 +489,16 @@ export default function TradeReceiptsPage() {
 
                     {/* Actions */}
                     <div className="mt-2 sm:mt-4 flex gap-2 justify-end">
+                      <Tip text={t.tips.preview}>
                       <button onClick={() => setPreview(r)} className="flex items-center gap-1 sm:gap-1.5 text-xs font-semibold px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition active:scale-95">
                         🔍 {t.preview}
                       </button>
+                      </Tip>
+                      <Tip text={t.tips.download}>
                       <button onClick={() => generatePDF(r)} className="flex items-center gap-1 sm:gap-1.5 text-xs font-semibold px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 text-white hover:opacity-90 shadow shadow-sky-100 transition active:scale-95">
                         ⬇️ {t.download}
                       </button>
+                      </Tip>
                     </div>
                   </div>
                 </div>

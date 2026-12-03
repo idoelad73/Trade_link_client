@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import useUIStore from '../stores/uiStore';
 import useAuthStore from '../stores/authStore';
 import { loginTrade, loginContractor } from '../api/auth.js';
+import Tip, { InfoTip } from './shared/Tip.jsx';
 
 const STORAGE_KEY = {
   trade:      'tl_remembered_trade',
@@ -34,6 +35,12 @@ const content = {
     errors: {
       required: 'Email and password are required',
     },
+    tips: {
+      forgot:   'We email you a link to choose a new password.',
+      remember: 'Saves your email on this device so it is filled in next time.',
+      submit:   'Opens your dashboard once your email and password are checked.',
+      register: 'Takes you to the sign-up form to create a new account.',
+    },
   },
   es: {
     trade: {
@@ -58,6 +65,12 @@ const content = {
     register:   'Regístrate',
     errors: {
       required: 'Correo y contraseña son obligatorios',
+    },
+    tips: {
+      forgot:   'Te enviamos un enlace por correo para elegir una nueva contraseña.',
+      remember: 'Guarda tu correo en este dispositivo para rellenarlo la próxima vez.',
+      submit:   'Abre tu panel cuando se verifiquen tu correo y contraseña.',
+      register: 'Te lleva al formulario para crear una cuenta nueva.',
     },
   },
 };
@@ -192,13 +205,15 @@ export default function LoginModal() {
                 <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
                   {t.password}
                 </label>
-                <button
-                  type="button"
-                  onClick={() => { closeModal(); navigate('/forgot-password'); }}
-                  className={`text-xs ${linkClr} font-medium hover:underline`}
-                >
-                  {t.forgot}
-                </button>
+                <Tip text={t.tips.forgot}>
+                  <button
+                    type="button"
+                    onClick={() => { closeModal(); navigate('/forgot-password'); }}
+                    className={`text-xs ${linkClr} font-medium hover:underline`}
+                  >
+                    {t.forgot}
+                  </button>
+                </Tip>
               </div>
               <div className="relative">
                 <input
@@ -237,6 +252,7 @@ export default function LoginModal() {
                 )}
               </div>
               <span className="text-sm text-slate-600">{t.remember}</span>
+              <InfoTip text={t.tips.remember} />
             </label>
 
             {/* Error */}
@@ -247,24 +263,28 @@ export default function LoginModal() {
             )}
 
             {/* Submit */}
-            <button
-              type="submit"
-              disabled={loading}
-              className={`w-full bg-gradient-to-r ${btn} disabled:opacity-60 text-white font-semibold text-sm py-3.5 rounded-2xl shadow-lg transition-all duration-200 active:scale-[0.99] mt-1`}
-            >
-              {loading ? t.submitting : t.submit}
-            </button>
+            <Tip text={t.tips.submit} block>
+              <button
+                type="submit"
+                disabled={loading}
+                className={`w-full bg-gradient-to-r ${btn} disabled:opacity-60 text-white font-semibold text-sm py-3.5 rounded-2xl shadow-lg transition-all duration-200 active:scale-[0.99] mt-1`}
+              >
+                {loading ? t.submitting : t.submit}
+              </button>
+            </Tip>
           </form>
 
           {/* Register link */}
           <p className="text-center text-sm text-slate-400 mt-5">
             {t.noAccount}{' '}
-            <button
-              onClick={() => { closeModal(); navigate(isTrade ? '/register/trade' : '/register/contractor'); }}
-              className={`${linkClr} font-semibold hover:underline`}
-            >
-              {t.register}
-            </button>
+            <Tip text={t.tips.register}>
+              <button
+                onClick={() => { closeModal(); navigate(isTrade ? '/register/trade' : '/register/contractor'); }}
+                className={`${linkClr} font-semibold hover:underline`}
+              >
+                {t.register}
+              </button>
+            </Tip>
           </p>
         </div>
       </div>

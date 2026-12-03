@@ -3,6 +3,8 @@ import { getMe, updateMe, updateLocation, updateWorkingHours, addPortfolioPhoto,
 import useAuthStore from '../../stores/authStore.js';
 import useUIStore from '../../stores/uiStore.js';
 import { TRADE_PROFESSIONALITIES } from '../../constants/trades.js';
+import Intro from '../shared/Intro.jsx';
+import Tip, { InfoTip } from '../shared/Tip.jsx';
 
 const DAYS = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'];
 const DAY_LABELS = { monday:'Mon', tuesday:'Tue', wednesday:'Wed', thursday:'Thu', friday:'Fri', saturday:'Sat', sunday:'Sun' };
@@ -88,8 +90,9 @@ function TradeInfoTab({ trade, t, onSaved }) {
       setPhotoFile(null); setPhotoPreview(null);
       setMode('view');
       onSaved(updated);
-    } catch {
-      setError(t.error);
+    } catch (err) {
+      // e.g. "Your hourly rate must be a number above $0."
+      setError(err?.response?.data?.message || t.error);
     } finally {
       setSaving(false);
     }
@@ -99,6 +102,7 @@ function TradeInfoTab({ trade, t, onSaved }) {
 
   if (mode === 'view') return (
     <div className="space-y-5">
+      <Intro className="!mt-0">{t.introView}</Intro>
       {trade.photo && (
         <div className="flex justify-center mb-2">
           <img src={trade.photo} alt={trade.fullName} className="w-20 h-20 rounded-2xl object-cover border-2 border-sky-100 shadow" />
@@ -144,16 +148,19 @@ function TradeInfoTab({ trade, t, onSaved }) {
       </div>
 
       <div className="pt-2">
+        <Tip text={t.tips.update} block>
         <button onClick={() => setMode('edit')}
           className="w-full bg-gradient-to-r from-sky-500 to-sky-400 hover:from-sky-400 text-white font-semibold py-3 rounded-2xl shadow shadow-sky-200 transition-all active:scale-[0.99] text-sm">
           {t.btn.update}
         </button>
+        </Tip>
       </div>
     </div>
   );
 
   return (
     <div className="space-y-4">
+      <Intro className="!mt-0">{t.introEdit}</Intro>
       {/* Photo upload */}
       <div>
         <label className="block text-xs font-semibold text-slate-500 mb-2 uppercase tracking-wide">{t.labels.photo}</label>
@@ -163,6 +170,7 @@ function TradeInfoTab({ trade, t, onSaved }) {
               ? <img src={photoPreview || trade.photo} alt="preview" className="w-full h-full object-cover" />
               : <span className="text-2xl">👤</span>}
           </div>
+          <Tip text={t.tips.photo} className="flex-1 min-w-0">
           <button type="button" onClick={() => photoInputRef.current.click()}
             className="flex-1 min-w-0 rounded-xl border-2 border-dashed border-sky-200 hover:border-sky-400 bg-sky-50/50 px-4 py-3 text-sm text-sky-500 font-medium transition flex items-center gap-2">
             <span>📷</span>
@@ -171,6 +179,7 @@ function TradeInfoTab({ trade, t, onSaved }) {
             </span>
             {photoFile && <span className="text-green-500 ml-auto">✓</span>}
           </button>
+          </Tip>
           <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={e => { const f = e.target.files[0]; if (f) { setPhotoFile(f); setPhotoPreview(URL.createObjectURL(f)); }}} />
         </div>
       </div>
@@ -188,22 +197,23 @@ function TradeInfoTab({ trade, t, onSaved }) {
         <input className={inputCls} value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} />
       </div>
       <div>
-        <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.hourlyRate}</label>
+        <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.hourlyRate}<InfoTip text={t.tips.rate} /></label>
         <div className="relative">
           <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm pointer-events-none">$</span>
           <input className={`${inputCls} pl-8`} type="number" min="0" step="0.01" placeholder="0.00"
+            required min="1" max="1000"
             value={form.hourlyRate} onChange={e => setForm(f => ({ ...f, hourlyRate: e.target.value }))} />
         </div>
       </div>
       <div>
-        <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.trade}</label>
+        <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.trade}<InfoTip text={t.tips.trade} /></label>
         <select className={inputCls} value={form.professionality} onChange={e => setForm(f => ({ ...f, professionality: e.target.value }))}>
           {TRADE_PROFESSIONALITIES.map(p => <option key={p} value={p}>{p}</option>)}
         </select>
       </div>
       <div>
         <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">
-          {t.labels.workType} <span className="normal-case font-normal text-slate-400">{t.labels.optional}</span>
+          {t.labels.workType} <span className="normal-case font-normal text-slate-400">{t.labels.optional}</span><InfoTip text={t.tips.workType} />
         </label>
         <select className={inputCls} value={form.employmentType} onChange={e => setForm(f => ({ ...f, employmentType: e.target.value }))}>
           <option value="">{t.labels.workTypeNone}</option>
@@ -213,7 +223,7 @@ function TradeInfoTab({ trade, t, onSaved }) {
 
       {/* Location toggle */}
       <div>
-        <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.location}</label>
+        <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.location}<InfoTip text={t.tips.location} /></label>
         <button type="button" onClick={handleLocationToggle} disabled={locStatus === 'acquiring'}
           className={`w-full flex items-center gap-3 rounded-xl border-2 px-4 py-3 transition-all ${form.locationConsent ? 'border-sky-400 bg-sky-50' : 'border-slate-200 bg-white hover:border-sky-300'} disabled:opacity-60`}>
           <span className="text-lg">📍</span>
@@ -231,10 +241,12 @@ function TradeInfoTab({ trade, t, onSaved }) {
       {error && <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-600">{error}</div>}
 
       <div className="flex gap-3 pt-2">
+        <Tip text={t.tips.save} className="flex-1">
         <button onClick={handleSave} disabled={saving}
           className="flex-1 bg-gradient-to-r from-sky-500 to-sky-400 hover:from-sky-400 disabled:opacity-60 text-white font-semibold py-3 rounded-2xl shadow shadow-sky-200 transition-all active:scale-[0.99] text-sm">
           {saving ? t.btn.saving : t.btn.save}
         </button>
+        </Tip>
         <button onClick={() => { setMode('view'); setError(''); }}
           className="px-6 py-3 rounded-2xl border border-slate-200 text-slate-500 hover:bg-slate-50 font-medium text-sm transition">
           {t.btn.cancel}
@@ -245,7 +257,7 @@ function TradeInfoTab({ trade, t, onSaved }) {
 }
 
 // ── Tab 2: Working Hours ──────────────────────────────────────────────────────
-function WorkingHoursTab({ trade }) {
+function WorkingHoursTab({ trade, t }) {
   const [hours,   setHours]   = useState(DEFAULT_HOURS);
   const [saving,  setSaving]  = useState(false);
   const [saved,   setSaved]   = useState(false);
@@ -287,10 +299,12 @@ function WorkingHoursTab({ trade }) {
           <div key={day} className={`rounded-2xl border-2 px-4 py-3 transition-all ${active ? 'border-sky-200 bg-sky-50/40' : 'border-slate-100 bg-slate-50/50'}`}>
             <div className="flex items-center gap-3">
               {/* Toggle */}
+              <Tip text={t.tips.dayToggle} className="flex-shrink-0">
               <button type="button" onClick={() => toggle(day)}
                 className={`w-10 h-5 rounded-full relative flex-shrink-0 transition-colors ${active ? 'bg-sky-500' : 'bg-slate-200'}`}>
                 <div className={`w-4 h-4 bg-white rounded-full shadow absolute top-0.5 transition-transform ${active ? 'translate-x-5' : 'translate-x-0.5'}`} />
               </button>
+              </Tip>
 
               {/* Day label */}
               <span className={`w-10 text-sm font-bold flex-shrink-0 ${active ? 'text-sky-700' : 'text-slate-400'}`}>
@@ -320,19 +334,21 @@ function WorkingHoursTab({ trade }) {
       {error && <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-600">{error}</div>}
 
       <div className="pt-2">
+        <Tip text={t.tips.saveHours} block>
         <button onClick={handleSave} disabled={saving}
           className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-sky-500 to-sky-400 hover:from-sky-400 disabled:opacity-60 text-white font-semibold py-3 rounded-2xl shadow shadow-sky-200 transition-all active:scale-[0.99] text-sm">
           {saving ? (
             <><span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" /> Saving…</>
           ) : saved ? '✓ Saved!' : '💾 Save Working Hours'}
         </button>
+        </Tip>
       </div>
     </div>
   );
 }
 
 // ── Tab 3: Portfolio Photos ───────────────────────────────────────────────────
-function PhotosTab({ trade, onPhotosChanged }) {
+function PhotosTab({ trade, t, onPhotosChanged }) {
   const [photos,    setPhotos]    = useState(trade?.portfolioPhotos ?? []);
   const [uploading, setUploading] = useState(false);
   const [error,     setError]     = useState('');
@@ -393,6 +409,7 @@ function PhotosTab({ trade, onPhotosChanged }) {
               </span>
             </div>
           ) : (
+            <Tip key="add" text={t.tips.addPhoto} block className="[&>button]:flex-1">
             <button
               key="add"
               type="button"
@@ -410,6 +427,7 @@ function PhotosTab({ trade, onPhotosChanged }) {
                 </>
               )}
             </button>
+            </Tip>
           )
         )}
       </div>
@@ -437,6 +455,24 @@ const content = {
     workTypes: { self_employed: 'Self-employed', subcontractor: 'Subcontractor' },
     btn: { update: 'Update Details', close: 'Close', save: 'Save Changes', saving: 'Saving…', cancel: 'Cancel' },
     error: 'Update failed. Please try again.',
+    intro: 'Keep your profile, weekly working hours and work photos up to date — contractors see them when choosing who to hire.',
+    introView: 'This is the profile contractors see; press Update Details to change anything.',
+    introEdit: 'Change the fields you need, then press Save Changes.',
+    tips: {
+      tabInfo:   'Your contact details, trade, hourly rate and documents.',
+      tabHours:  'The days and times you are normally available for work.',
+      tabPhotos: 'Photos of past jobs that contractors see on your profile.',
+      update:    'Switches to edit mode so you can change your details.',
+      photo:     'Pick a new profile picture from your device.',
+      rate:      'What you charge per hour per worker; contractors pay hours × this rate.',
+      trade:     'Your main trade — it decides which jobs you show up for in searches.',
+      workType:  'Tell contractors whether you work for yourself or as a subcontractor.',
+      location:  'When on, your current location is shared so you can be matched with nearby jobs.',
+      save:      'Saves your changes to your profile right away.',
+      dayToggle: "Turn on for days you're available, then set your start and end time.",
+      saveHours: 'Saves your weekly schedule so contractors know when you can work.',
+      addPhoto:  'Upload a photo of your work (up to 5 in total).',
+    },
   },
   es: {
     badge: '🔧 Profesional de Oficios',
@@ -452,6 +488,24 @@ const content = {
     workTypes: { self_employed: 'Independiente', subcontractor: 'Subcontratista' },
     btn: { update: 'Actualizar Detalles', close: 'Cerrar', save: 'Guardar Cambios', saving: 'Guardando…', cancel: 'Cancelar' },
     error: 'Error al actualizar. Inténtalo de nuevo.',
+    intro: 'Mantén al día tu perfil, tu horario semanal y las fotos de tu trabajo — los contratistas los ven al elegir a quién contratar.',
+    introView: 'Este es el perfil que ven los contratistas; presiona Actualizar Detalles para cambiar algo.',
+    introEdit: 'Cambia los campos que necesites y luego presiona Guardar Cambios.',
+    tips: {
+      tabInfo:   'Tus datos de contacto, oficio, tarifa por hora y documentos.',
+      tabHours:  'Los días y horas en que normalmente estás disponible para trabajar.',
+      tabPhotos: 'Fotos de trabajos anteriores que los contratistas ven en tu perfil.',
+      update:    'Cambia al modo de edición para modificar tus datos.',
+      photo:     'Elige una nueva foto de perfil desde tu dispositivo.',
+      rate:      'Lo que cobras por hora por trabajador; los contratistas pagan horas × esta tarifa.',
+      trade:     'Tu oficio principal — define en qué trabajos apareces en las búsquedas.',
+      workType:  'Indica a los contratistas si trabajas por tu cuenta o como subcontratista.',
+      location:  'Si está activado, se comparte tu ubicación actual para mostrarte trabajos cercanos.',
+      save:      'Guarda tus cambios en el perfil de inmediato.',
+      dayToggle: 'Actívalo en los días que estás disponible y luego fija tu hora de inicio y fin.',
+      saveHours: 'Guarda tu horario semanal para que los contratistas sepan cuándo puedes trabajar.',
+      addPhoto:  'Sube una foto de tu trabajo (hasta 5 en total).',
+    },
   },
 };
 
@@ -474,9 +528,9 @@ export default function TradeInfoModal({ onClose }) {
   }, [onClose]);
 
   const TABS = [
-    { id: 'info',  label: t.tabs.info,  icon: '👤' },
-    { id: 'hours', label: t.tabs.hours, icon: '🕐' },
-    { id: 'photos',label: t.tabs.photos,icon: '📸' },
+    { id: 'info',  label: t.tabs.info,  icon: '👤', tip: t.tips.tabInfo },
+    { id: 'hours', label: t.tabs.hours, icon: '🕐', tip: t.tips.tabHours },
+    { id: 'photos',label: t.tabs.photos,icon: '📸', tip: t.tips.tabPhotos },
   ];
 
   return (
@@ -491,6 +545,7 @@ export default function TradeInfoModal({ onClose }) {
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-sky-100 text-sky-700 border border-sky-200 mb-1">{t.badge}</div>
             <h2 className="text-xl font-extrabold text-slate-800">Account Details</h2>
+            <Intro tone="sky">{t.intro}</Intro>
           </div>
           <button onClick={onClose}
             className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-700 transition text-lg">×</button>
@@ -498,7 +553,8 @@ export default function TradeInfoModal({ onClose }) {
 
         {/* Tab bar */}
         <div className="flex gap-1 px-6 pb-3 flex-shrink-0 border-b border-slate-100">
-          {TABS.map(({ id, label, icon }) => (
+          {TABS.map(({ id, label, icon, tip }) => (
+            <Tip key={id} text={tip} side="bottom">
             <button key={id} onClick={() => setTab(id)}
               className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
                 tab === id
@@ -508,6 +564,7 @@ export default function TradeInfoModal({ onClose }) {
               <span>{icon}</span>
               <span className="hidden sm:inline">{label}</span>
             </button>
+            </Tip>
           ))}
         </div>
 
@@ -520,10 +577,11 @@ export default function TradeInfoModal({ onClose }) {
           ) : (
             <>
               {tab === 'info'  && <TradeInfoTab trade={trade} t={t} onSaved={setTrade} />}
-              {tab === 'hours' && <WorkingHoursTab trade={trade} />}
+              {tab === 'hours' && <WorkingHoursTab trade={trade} t={t} />}
               {tab === 'photos' && (
                 <PhotosTab
                   trade={trade}
+                  t={t}
                   onPhotosChanged={(photos) => setTrade(tr => ({ ...tr, portfolioPhotos: photos }))}
                 />
               )}

@@ -11,6 +11,10 @@ import api from '../../api/axios.js';
 import PasswordChecklist from '../../components/shared/PasswordChecklist.jsx';
 import PasswordInfoTip from '../../components/shared/PasswordInfoTip.jsx';
 import { isPasswordValid, passwordPolicyError } from '../../utils/passwordPolicy.js';
+import Tip, { InfoTip } from '../../components/shared/Tip.jsx';
+import Intro from '../../components/shared/Intro.jsx';
+
+const RequiredMark = () => <span className="text-red-500 ml-0.5" aria-hidden="true">*</span>;
 
 const emailSchema = z.object({
   email:        z.string().email('Invalid email address'),
@@ -169,6 +173,19 @@ const content = {
       emailMatch: 'Email addresses do not match',
       expertiseRequired: 'Please select at least one area of expertise',
     },
+    requiredNote: 'Fields marked * are required.',
+    intros: {
+      company: 'Tell trade pros who you are and how to reach you; this becomes your contractor profile.',
+      expertise: 'Pick the kinds of building work you do so trade pros know what to expect on your projects.',
+    },
+    tips: {
+      back: 'Returns to the Contractors Area overview without saving this form.',
+      address: 'Start typing and choose a suggestion; it is used to show trade pros near your office.',
+      chip: 'Click to add or remove this area of expertise.',
+      terms: 'You must accept the Terms of Use before the account can be created.',
+      submit: 'Creates your contractor account and opens your dashboard.',
+      signIn: 'Opens the contractor sign-in window instead of creating a new account.',
+    },
   },
   es: {
     title: 'Registro de Contratista',
@@ -203,6 +220,19 @@ const content = {
       emailMatch: 'Los correos electrónicos no coinciden',
       expertiseRequired: 'Selecciona al menos un área de especialidad',
     },
+    requiredNote: 'Los campos marcados con * son obligatorios.',
+    intros: {
+      company: 'Cuéntales a los profesionales quién eres y cómo contactarte; esto será tu perfil de contratista.',
+      expertise: 'Elige los tipos de obra que haces para que los profesionales sepan qué esperar en tus proyectos.',
+    },
+    tips: {
+      back: 'Vuelve a la presentación del Área de Contratistas sin guardar este formulario.',
+      address: 'Empieza a escribir y elige una sugerencia; se usa para mostrarte profesionales cerca de tu oficina.',
+      chip: 'Haz clic para añadir o quitar esta área de especialidad.',
+      terms: 'Debes aceptar los Términos de Uso antes de poder crear la cuenta.',
+      submit: 'Crea tu cuenta de contratista y abre tu panel.',
+      signIn: 'Abre la ventana de inicio de sesión de contratista en lugar de crear una cuenta nueva.',
+    },
   },
 };
 
@@ -211,12 +241,15 @@ const inputCls =
 
 const labelCls = 'block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide';
 
-function SectionHeader({ children }) {
+function SectionHeader({ children, intro }) {
   return (
-    <div className="flex items-center gap-3 mb-5 mt-8 first:mt-0">
-      <div className="h-px flex-1 bg-gradient-to-r from-amber-200 to-transparent" />
-      <span className="text-sm font-bold text-amber-600 uppercase tracking-widest whitespace-nowrap">{children}</span>
-      <div className="h-px flex-1 bg-gradient-to-l from-sky-200 to-transparent" />
+    <div className="mb-5 mt-8 first:mt-0">
+      <div className="flex items-center gap-3">
+        <div className="h-px flex-1 bg-gradient-to-r from-amber-200 to-transparent" />
+        <span className="text-sm font-bold text-amber-600 uppercase tracking-widest whitespace-nowrap">{children}</span>
+        <div className="h-px flex-1 bg-gradient-to-l from-sky-200 to-transparent" />
+      </div>
+      <Intro tone="amber" className="text-center">{intro}</Intro>
     </div>
   );
 }
@@ -300,13 +333,15 @@ export default function ContractorRegister() {
 
       <div className="max-w-2xl mx-auto px-6 py-12">
         {/* Back to the area preview page this form was opened from */}
-        <button
-          type="button"
-          onClick={() => navigate('/register/contractor-area')}
-          className="text-[21px] font-semibold text-amber-600 hover:text-amber-500 transition mb-6"
-        >
-          {lang === 'es' ? '← Volver' : '← Back'}
-        </button>
+        <Tip text={t.tips.back}>
+          <button
+            type="button"
+            onClick={() => navigate('/register/contractor-area')}
+            className="text-[21px] font-semibold text-amber-600 hover:text-amber-500 transition mb-6"
+          >
+            {lang === 'es' ? '← Volver' : '← Back'}
+          </button>
+        </Tip>
 
         {/* Header */}
         <div className="text-center mb-10">
@@ -323,28 +358,30 @@ export default function ContractorRegister() {
 
         <form onSubmit={handleSubmit} className="bg-white/80 backdrop-blur-sm rounded-3xl shadow-lg border border-amber-100 p-8 space-y-5">
 
+          <p className="text-xs text-slate-400 text-right"><span className="text-red-500" aria-hidden="true">*</span> {t.requiredNote}</p>
+
           {/* ── Company info ── */}
-          <SectionHeader>{t.sections.company}</SectionHeader>
+          <SectionHeader intro={t.intros.company}>{t.sections.company}</SectionHeader>
 
           <div>
-            <label className={labelCls}>{t.fields.companyName}</label>
+            <label className={labelCls}>{t.fields.companyName}<RequiredMark /></label>
             <input className={inputCls} required value={form.companyName} onChange={set('companyName')} placeholder={t.placeholders.companyName} />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className={labelCls}>{t.fields.email}</label>
+              <label className={labelCls}>{t.fields.email}<RequiredMark /></label>
               <input className={inputCls} type="email" required value={form.email} onChange={set('email')} placeholder={t.placeholders.email} autoComplete="email" />
             </div>
             <div>
-              <label className={labelCls}>{t.fields.phone}</label>
+              <label className={labelCls}>{t.fields.phone}<RequiredMark /></label>
               <input className={inputCls} type="tel" required value={form.phone} onChange={set('phone')} placeholder={t.placeholders.phone} />
             </div>
           </div>
 
           {/* Confirm email — full width with live match indicator */}
           <div>
-            <label className={labelCls}>{t.fields.confirmEmail}</label>
+            <label className={labelCls}>{t.fields.confirmEmail}<RequiredMark /></label>
             <div className="relative">
               <input
                 className={inputCls + ' pr-10'}
@@ -370,7 +407,7 @@ export default function ContractorRegister() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className={labelCls}>{t.fields.password}<PasswordInfoTip lang={lang} /></label>
+              <label className={labelCls}>{t.fields.password}<RequiredMark /><PasswordInfoTip lang={lang} /></label>
               <div className="relative">
                 <input
                   className={inputCls + ' pr-10'}
@@ -386,7 +423,7 @@ export default function ContractorRegister() {
               </div>
             </div>
             <div>
-              <label className={labelCls}>{t.fields.confirmPassword}</label>
+              <label className={labelCls}>{t.fields.confirmPassword}<RequiredMark /></label>
               <div className="relative">
                 <input
                   className={inputCls + ' pr-10'}
@@ -405,7 +442,7 @@ export default function ContractorRegister() {
           <PasswordChecklist password={form.password} lang={lang} />
 
           <div>
-            <label className={labelCls}>{t.fields.address}</label>
+            <label className={labelCls}>{t.fields.address}<RequiredMark /><InfoTip text={t.tips.address} /></label>
             <AddressField
               onChange={(val) => setForm((f) => ({ ...f, address: val }))}
               placeholder={t.placeholders.address}
@@ -415,7 +452,7 @@ export default function ContractorRegister() {
           </div>
 
           {/* ── Expertise ── */}
-          <SectionHeader>{t.sections.expertise}</SectionHeader>
+          <SectionHeader intro={t.intros.expertise}>{t.sections.expertise}<RequiredMark /></SectionHeader>
 
           <div>
             <p className="text-xs text-slate-400 mb-3">{t.expertiseHint}</p>
@@ -423,19 +460,20 @@ export default function ContractorRegister() {
               {CONTRACTOR_EXPERTISE.map((item) => {
                 const active = expertise.includes(item);
                 return (
-                  <button
-                    key={item}
-                    type="button"
-                    onClick={() => toggleExpertise(item)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold border-2 transition-all duration-150 ${
-                      active
-                        ? 'bg-amber-500 border-amber-500 text-white shadow-sm'
-                        : 'bg-white border-amber-200 text-amber-700 hover:border-amber-400'
-                    }`}
-                  >
-                    {active && <span className="mr-1">✓</span>}
-                    {item}
-                  </button>
+                  <Tip key={item} text={t.tips.chip}>
+                    <button
+                      type="button"
+                      onClick={() => toggleExpertise(item)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold border-2 transition-all duration-150 ${
+                        active
+                          ? 'bg-amber-500 border-amber-500 text-white shadow-sm'
+                          : 'bg-white border-amber-200 text-amber-700 hover:border-amber-400'
+                      }`}
+                    >
+                      {active && <span className="mr-1">✓</span>}
+                      {item}
+                    </button>
+                  </Tip>
                 );
               })}
             </div>
@@ -454,13 +492,15 @@ export default function ContractorRegister() {
                 <p className="font-semibold">This email is already registered.</p>
                 <p className="mt-0.5 text-amber-600">
                   Already have an account?{' '}
-                  <button
-                    type="button"
-                    onClick={() => openModal('loginContractor')}
-                    className="font-bold underline hover:text-amber-800 transition-colors"
-                  >
-                    Sign in here
-                  </button>
+                  <Tip text={t.tips.signIn}>
+                    <button
+                      type="button"
+                      onClick={() => openModal('loginContractor')}
+                      className="font-bold underline hover:text-amber-800 transition-colors"
+                    >
+                      Sign in here
+                    </button>
+                  </Tip>
                 </p>
               </div>
             </div>
@@ -472,24 +512,30 @@ export default function ContractorRegister() {
           )}
 
           {/* Terms of Use acceptance */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 flex items-start">
             <TermsCheckbox checked={acceptedTerms} onChange={setAcceptedTerms} accent="amber" />
+            <RequiredMark />
+            <InfoTip text={t.tips.terms} />
           </div>
 
           {/* Submit */}
-          <button
-            type="submit"
-            disabled={loading || !acceptedTerms}
-            className="w-full bg-gradient-to-r from-amber-500 to-sky-400 hover:from-amber-400 hover:to-sky-300 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-base py-4 rounded-2xl shadow-lg shadow-amber-200 transition-all duration-200 active:scale-[0.99] mt-2"
-          >
-            {loading ? t.submitting : t.submit}
-          </button>
+          <Tip text={t.tips.submit} block>
+            <button
+              type="submit"
+              disabled={loading || !acceptedTerms}
+              className="w-full bg-gradient-to-r from-amber-500 to-sky-400 hover:from-amber-400 hover:to-sky-300 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-base py-4 rounded-2xl shadow-lg shadow-amber-200 transition-all duration-200 active:scale-[0.99] mt-2"
+            >
+              {loading ? t.submitting : t.submit}
+            </button>
+          </Tip>
 
           <p className="text-center text-sm text-slate-400 pt-1">
             {t.loginPrompt}{' '}
-            <button type="button" onClick={() => openModal('loginContractor')} className="text-amber-500 font-semibold hover:underline">
-              {t.login}
-            </button>
+            <Tip text={t.tips.signIn}>
+              <button type="button" onClick={() => openModal('loginContractor')} className="text-amber-500 font-semibold hover:underline">
+                {t.login}
+              </button>
+            </Tip>
           </p>
         </form>
       </div>

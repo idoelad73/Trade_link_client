@@ -3,6 +3,8 @@ import { getMe, updateMe } from '../../api/contractor.js';
 import useAuthStore from '../../stores/authStore.js';
 import useUIStore from '../../stores/uiStore.js';
 import { CONTRACTOR_EXPERTISE } from '../../constants/trades.js';
+import Intro from '../shared/Intro.jsx';
+import Tip, { InfoTip } from '../shared/Tip.jsx';
 
 const content = {
   en: {
@@ -21,6 +23,11 @@ const content = {
     },
     btn: { update: 'Update Details', close: 'Close', save: 'Save Changes', saving: 'Saving…', cancel: 'Cancel' },
     error: 'Update failed. Please try again.',
+    introView:    'Your company details as trade pros see them — click Update Details to change them.',
+    introEdit:    'Edit your company name, phone, address and expertise, then save.',
+    updateTip:    'Opens the form to edit your company details.',
+    saveTip:      'Saves your changes to your contractor profile.',
+    expertiseTip: 'Tap each type of work your company does; tap again to remove it.',
   },
   es: {
     badge:        '🏗️ Info del Contratista',
@@ -38,6 +45,11 @@ const content = {
     },
     btn: { update: 'Actualizar Detalles', close: 'Cerrar', save: 'Guardar Cambios', saving: 'Guardando…', cancel: 'Cancelar' },
     error: 'Error al actualizar. Inténtalo de nuevo.',
+    introView:    'Los datos de tu empresa tal como los ven los profesionales: haz clic en Actualizar Detalles para cambiarlos.',
+    introEdit:    'Edita el nombre de tu empresa, teléfono, dirección y especialidades, y luego guarda.',
+    updateTip:    'Abre el formulario para editar los datos de tu empresa.',
+    saveTip:      'Guarda los cambios en tu perfil de contratista.',
+    expertiseTip: 'Toca cada tipo de trabajo que hace tu empresa; tócalo de nuevo para quitarlo.',
   },
 };
 
@@ -113,6 +125,7 @@ export default function ContractorInfoModal({ onClose }) {
               {t.badge}
             </div>
             <h2 className="text-xl font-extrabold text-slate-800">{mode === 'view' ? t.titleView : t.titleEdit}</h2>
+            <Intro tone="amber">{mode === 'view' ? t.introView : t.introEdit}</Intro>
           </div>
           <button onClick={onClose} className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-700 transition text-lg">×</button>
         </div>
@@ -157,7 +170,7 @@ export default function ContractorInfoModal({ onClose }) {
                 <input className={inputCls} value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.expertise}</label>
+                <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.expertise}<InfoTip text={t.expertiseTip} /></label>
                 <div className="flex flex-wrap gap-2 mt-1">
                   {CONTRACTOR_EXPERTISE.map((item) => {
                     const active = expertise.includes(item);
@@ -178,12 +191,12 @@ export default function ContractorInfoModal({ onClose }) {
         <div className="px-8 py-5 border-t border-slate-100 flex gap-3 flex-shrink-0">
           {mode === 'view' ? (
             <>
-              <button onClick={() => setMode('edit')} className="flex-1 bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 text-white font-semibold py-3 rounded-2xl shadow shadow-amber-200 transition-all active:scale-[0.99] text-sm">{t.btn.update}</button>
+              <Tip text={t.updateTip} className="flex-1"><button onClick={() => setMode('edit')} className="flex-1 bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 text-white font-semibold py-3 rounded-2xl shadow shadow-amber-200 transition-all active:scale-[0.99] text-sm">{t.btn.update}</button></Tip>
               <button onClick={onClose} className="px-6 py-3 rounded-2xl border border-slate-200 text-slate-500 hover:bg-slate-50 font-medium text-sm transition">{t.btn.close}</button>
             </>
           ) : (
             <>
-              <button onClick={handleSave} disabled={saving} className="flex-1 bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 disabled:opacity-60 text-white font-semibold py-3 rounded-2xl shadow shadow-amber-200 transition-all active:scale-[0.99] text-sm">{saving ? t.btn.saving : t.btn.save}</button>
+              <Tip text={t.saveTip} className="flex-1"><button onClick={handleSave} disabled={saving} className="flex-1 bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 disabled:opacity-60 text-white font-semibold py-3 rounded-2xl shadow shadow-amber-200 transition-all active:scale-[0.99] text-sm">{saving ? t.btn.saving : t.btn.save}</button></Tip>
               <button onClick={() => { setMode('view'); setError(''); }} className="px-6 py-3 rounded-2xl border border-slate-200 text-slate-500 hover:bg-slate-50 font-medium text-sm transition">{t.btn.cancel}</button>
             </>
           )}

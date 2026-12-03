@@ -4,6 +4,7 @@ import { resetPassword } from '../api/auth.js';
 import useUIStore from '../stores/uiStore.js';
 import PasswordChecklist from '../components/shared/PasswordChecklist.jsx';
 import PasswordInfoTip from '../components/shared/PasswordInfoTip.jsx';
+import Tip from '../components/shared/Tip.jsx';
 import { isPasswordValid, passwordPolicyError } from '../utils/passwordPolicy.js';
 
 export default function ResetPasswordPage() {
@@ -28,12 +29,14 @@ export default function ResetPasswordPage() {
             <div className="text-4xl mb-4">⛔</div>
             <h2 className="text-xl font-extrabold text-slate-800 mb-2">Invalid Reset Link</h2>
             <p className="text-sm text-slate-500 mb-6">This link is missing a reset token. Please request a new one.</p>
-            <button
-              onClick={() => navigate('/forgot-password')}
-              className="w-full bg-gradient-to-r from-sky-500 to-sky-400 hover:from-sky-400 text-white font-semibold text-sm py-3.5 rounded-2xl shadow-lg shadow-sky-200 transition"
-            >
-              Request New Link
-            </button>
+            <Tip text="Opens the forgot-password page so you can get a fresh reset email." block>
+              <button
+                onClick={() => navigate('/forgot-password')}
+                className="w-full bg-gradient-to-r from-sky-500 to-sky-400 hover:from-sky-400 text-white font-semibold text-sm py-3.5 rounded-2xl shadow-lg shadow-sky-200 transition"
+              >
+                Request New Link
+              </button>
+            </Tip>
           </div>
         </div>
       </div>
@@ -75,18 +78,22 @@ export default function ResetPasswordPage() {
               <p className="text-sm text-slate-500 leading-relaxed mb-6">
                 Your password has been changed successfully. You can now sign in with your new password.
               </p>
-              <button
-                onClick={() => { navigate('/'); openModal('loginTrade'); }}
-                className="w-full bg-gradient-to-r from-sky-500 to-sky-400 hover:from-sky-400 text-white font-semibold text-sm py-3.5 rounded-2xl shadow-lg shadow-sky-200 transition-all duration-200 active:scale-[0.99] mb-3"
-              >
-                Sign in as Trade Pro
-              </button>
-              <button
-                onClick={() => { navigate('/'); openModal('loginContractor'); }}
-                className="w-full bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 text-white font-semibold text-sm py-3.5 rounded-2xl shadow-lg shadow-amber-200 transition-all duration-200 active:scale-[0.99]"
-              >
-                Sign in as Contractor
-              </button>
+              <Tip text="Choose this if your account is a trade professional account." block>
+                <button
+                  onClick={() => { navigate('/'); openModal('loginTrade'); }}
+                  className="w-full bg-gradient-to-r from-sky-500 to-sky-400 hover:from-sky-400 text-white font-semibold text-sm py-3.5 rounded-2xl shadow-lg shadow-sky-200 transition-all duration-200 active:scale-[0.99] mb-3"
+                >
+                  Sign in as Trade Pro
+                </button>
+              </Tip>
+              <Tip text="Choose this if your account is a building contractor account." block>
+                <button
+                  onClick={() => { navigate('/'); openModal('loginContractor'); }}
+                  className="w-full bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 text-white font-semibold text-sm py-3.5 rounded-2xl shadow-lg shadow-amber-200 transition-all duration-200 active:scale-[0.99]"
+                >
+                  Sign in as Contractor
+                </button>
+              </Tip>
             </>
           ) : (
             <>
@@ -144,13 +151,15 @@ export default function ResetPasswordPage() {
                   </div>
                 )}
 
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full bg-gradient-to-r from-sky-500 to-sky-400 hover:from-sky-400 disabled:opacity-60 text-white font-semibold text-sm py-3.5 rounded-2xl shadow-lg shadow-sky-200 transition-all duration-200 active:scale-[0.99] mt-1"
-                >
-                  {loading ? 'Updating…' : 'Update Password'}
-                </button>
+                <Tip text="Saves the new password; your old password stops working right away." block>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full bg-gradient-to-r from-sky-500 to-sky-400 hover:from-sky-400 disabled:opacity-60 text-white font-semibold text-sm py-3.5 rounded-2xl shadow-lg shadow-sky-200 transition-all duration-200 active:scale-[0.99] mt-1"
+                  >
+                    {loading ? 'Updating…' : 'Update Password'}
+                  </button>
+                </Tip>
               </form>
             </>
           )}

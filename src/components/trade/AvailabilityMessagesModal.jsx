@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react';
 import { getMessages, approveMessage } from '../../api/trade.js';
 import useUIStore from '../../stores/uiStore.js';
 import { toast } from '../../utils/toast.js';
+import useLiveStore from '../../stores/liveStore.js';
+import Intro from '../shared/Intro.jsx';
+import Tip, { InfoTip } from '../shared/Tip.jsx';
 
 const content = {
   en: {
@@ -10,6 +13,12 @@ const content = {
     empty:       'No messages yet.',
     loading:     'Loading messages…',
     from:        'From',
+    tradeNeeded: 'Trade needed',
+    workers:     (n) => (n === 1 ? 'worker' : 'workers'),
+    each:        'each',
+    estPay:      'You earn',
+    directRequest:     'Direct request',
+    directRequestHint: 'Project details appear once the contractor confirms',
     date:        'Requested Date',
     approvedDate:'Start Date',
     status:      { pending: 'Pending', approved: 'Approved ✓' },
@@ -24,6 +33,11 @@ const content = {
     appliedDate:     'Requested Start',
     approveToast:    (company) => `✅ Availability confirmed — message sent back to ${company}`,
     alreadyScheduled: 'Already scheduled for that day',
+    intro:           "Job requests from contractors and updates on your applications — approve a request to confirm you're available that day.",
+    tipApprove:      "Confirms you're free on this date; next you choose how many workers you're sending.",
+    workersIntro:    'Choose how many of your workers will go to this job, then approve to book it.',
+    tipWorkers:      "Use − and + to set the number; it can't be more than the job still needs.",
+    tipConfirm:      'Books this job for the date with the chosen workers and notifies the contractor.',
   },
   es: {
     badge:       '📬 Mensajes de Disponibilidad',
@@ -31,6 +45,12 @@ const content = {
     empty:       'No hay mensajes aún.',
     loading:     'Cargando mensajes…',
     from:        'De',
+    tradeNeeded: 'Oficio necesario',
+    workers:     (n) => (n === 1 ? 'trabajador' : 'trabajadores'),
+    each:        'c/u',
+    estPay:      'Ganas',
+    directRequest:     'Solicitud directa',
+    directRequestHint: 'Los detalles del proyecto aparecen cuando el contratista confirma',
     date:        'Fecha Solicitada',
     approvedDate:'Fecha de Inicio',
     status:      { pending: 'Pendiente', approved: 'Aprobado ✓' },
@@ -45,6 +65,11 @@ const content = {
     appliedDate:     'Inicio Solicitado',
     approveToast:    (company) => `✅ Disponibilidad confirmada — mensaje enviado a ${company}`,
     alreadyScheduled: 'Ya tienes trabajo ese día',
+    intro:           'Solicitudes de trabajo de contratistas y novedades de tus postulaciones — aprueba una solicitud para confirmar que estás disponible ese día.',
+    tipApprove:      'Confirma que estás libre en esta fecha; luego eliges cuántos trabajadores envías.',
+    workersIntro:    'Elige cuántos de tus trabajadores irán a este trabajo y luego aprueba para reservarlo.',
+    tipWorkers:      'Usa − y + para fijar el número; no puede superar lo que el trabajo aún necesita.',
+    tipConfirm:      'Reserva este trabajo para la fecha con los trabajadores elegidos y avisa al contratista.',
   },
 };
 
@@ -76,19 +101,33 @@ export default function AvailabilityMessagesModal({ onClose, onApproved, asPage 
       .map((m) => `${m.site._id}_${m.requestedDate}`)
   );
 
+  const liveVersion = useLiveStore((s) => s.messagesVersion);   // bumps on every message change
   useEffect(() => {
     getMessages()
       .then(setMessages)
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, []);
+  }, [liveVersion]);
 
   const openWorkersModal = (msg) => {
     const tradeSlot = msg.site?.tradesNeeded?.find(
-      (t) => t.name?.toLowerCase() === (msg.tradeName || '').toLowerCase()
+      (t) => t.name?.toLowerCase() === (msg.tradeName || msg.tradeNeeded || '').toLowerCase()
     );
-    const slotsLeft = tradeSlot?.workers_no ?? 1;
-    setWorkersModal({ msg, count: '1', error: '', slotsLeft, tradeSlot });
+    // How many workers the trade pro may offer (0 = no limit):
+    //  - project job with a workers number  → up to that number
+    //  - project job with no workers number → no limit (the server sets none either)
+    //  - Quick Search (no project) request  → up to the number the contractor asked for
+    // This used to fall back to 1 whenever the trade had no workers number, and
+    // always for Quick Search — so the trade pro could never offer a second worker.
+    const requested = parseInt(msg.workersOffered) > 0 ? parseInt(msg.workersOffered) : 0;
+    const slotsLeft = msg.site
+      ? (tradeSlot?.workers_no > 0 ? tradeSlot.workers_no : 0)
+      : requested;
+    // Job hours per worker: the project trade's hours, or the hours of a Quick Search request
+    const hours = tradeSlot?.totalHours || msg.hoursPerWorker || null;
+    // A Quick Search request starts at the number the contractor asked for
+    const count = msg.site ? 1 : Math.max(1, requested);
+    setWorkersModal({ msg, count: String(count), error: '', slotsLeft, tradeSlot, hours });
   };
 
   const handleApprove = async () => {
@@ -145,6 +184,7 @@ export default function AvailabilityMessagesModal({ onClose, onApproved, asPage 
               {t.badge}
             </div>
             <h2 className="text-xl font-extrabold text-slate-800">{t.title}</h2>
+            <Intro tone="amber">{t.intro}</Intro>
           </div>
           {!asPage && (
           <button
@@ -176,20 +216,24 @@ export default function AvailabilityMessagesModal({ onClose, onApproved, asPage 
 
                   {/* Site photo + name bar */}
                   <div className="flex items-center gap-3 px-4 pt-4 pb-3 border-b border-slate-50">
-                    {msg.site?.photo ? (
-                      <img src={msg.site.photo} alt={msg.site.name} className="w-12 h-12 rounded-xl object-cover flex-shrink-0 border border-slate-100" />
+                    {(msg.site?.photo || msg.sourceSite?.photo) ? (
+                      <img src={msg.site?.photo || msg.sourceSite.photo} alt={msg.site?.name || msg.sourceSite?.label || ''}
+                        className="w-16 h-16 rounded-xl object-cover flex-shrink-0 border border-slate-100" />
                     ) : (
                       <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-2xl flex-shrink-0 ${
                         isApproval ? 'bg-gradient-to-br from-emerald-50 to-teal-50'
                         : isMyApply ? 'bg-gradient-to-br from-amber-50 to-orange-50'
                         : 'bg-gradient-to-br from-amber-50 to-sky-50'}`}>
-                        {msg.site?.type === 'residential' ? '🏠' : '🏢'}
+                        {(msg.site?.type || msg.sourceSite?.type) === 'residential' ? '🏠' : '🏢'}
                       </div>
                     )}
                     <div className="flex-1 min-w-0">
                       {isApproval && <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-wide mb-0.5">{t.approvalBadge}</p>}
                       {isMyApply  && <p className="text-[10px] font-bold text-amber-600 uppercase tracking-wide mb-0.5">{t.appliedBadge}</p>}
-                      <p className="font-extrabold text-slate-800 text-sm truncate">{msg.site?.name}</p>
+                      <p className="font-extrabold text-slate-800 text-sm truncate">
+                        {msg.site?.name || msg.sourceSite?.label || t.directRequest}
+                      </p>
+                      {!msg.site && <p className="text-[11px] text-slate-400">{t.directRequestHint}</p>}
                       {/* The street address is only sent once the contractor has confirmed the booking */}
                       {msg.site?.address && <p className="text-xs text-slate-400 truncate">📍 {msg.site.address}</p>}
                     </div>
@@ -232,6 +276,22 @@ export default function AvailabilityMessagesModal({ onClose, onApproved, asPage 
                   ) : (
                     /* Availability request card body */
                     <div className="px-4 py-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {/* What's needed — trade, workers, hours and the pay at the pro's rate */}
+                      {msg.tradeNeeded && (
+                        <div className="sm:col-span-2 bg-violet-50 border border-violet-100 rounded-xl px-3 py-2.5">
+                          <p className="text-[10px] font-semibold text-violet-400 uppercase tracking-wide mb-1">{t.tradeNeeded}</p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-xs font-extrabold text-violet-700 bg-white border border-violet-200 px-2 py-0.5 rounded-lg">🔧 {msg.tradeNeeded}</span>
+                            <span className="text-xs font-semibold text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded-lg">👷 {msg.workersOffered ?? 1} {t.workers(msg.workersOffered ?? 1)}</span>
+                            {msg.hoursPerWorker > 0 && (
+                              <span className="text-xs font-semibold text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded-lg">⏱ {msg.hoursPerWorker}h {t.each}</span>
+                            )}
+                            {msg.estimatedPay > 0 && (
+                              <span className="text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-lg">💰 {t.estPay} ${msg.estimatedPay.toLocaleString('en-US', { maximumFractionDigits: 2 })}</span>
+                            )}
+                          </div>
+                        </div>
+                      )}
                       <div className="bg-sky-50 border border-sky-100 rounded-xl px-3 py-2.5">
                         <p className="text-[10px] font-semibold text-sky-400 uppercase tracking-wide mb-0.5">{t.date}</p>
                         <p className="text-xs font-bold text-sky-700">📅 {msg.requestedDate ? formatDate(msg.requestedDate) : '—'}</p>
@@ -266,6 +326,7 @@ export default function AvailabilityMessagesModal({ onClose, onApproved, asPage 
                             📅 {t.alreadyScheduled}
                           </div>
                         ) : (
+                          <Tip text={t.tipApprove} block>
                           <button
                             onClick={() => openWorkersModal(msg)}
                             disabled={!!approving}
@@ -273,6 +334,7 @@ export default function AvailabilityMessagesModal({ onClose, onApproved, asPage 
                           >
                             {approving === msg._id ? t.approving : t.approve}
                           </button>
+                          </Tip>
                         )}
                       </div>
                     );
@@ -309,15 +371,16 @@ export default function AvailabilityMessagesModal({ onClose, onApproved, asPage 
 
           <div className="px-6 pt-6 pb-2 text-center">
             <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-2xl mx-auto mb-3">👷</div>
-            <h3 className="text-base font-extrabold text-slate-800 mb-1">How many workers?</h3>
+            <h3 className="text-base font-extrabold text-slate-800 mb-1">How many workers?<InfoTip text={t.tipWorkers} side="bottom" /></h3>
+            <Intro className="!mt-0 mb-2">{t.workersIntro}</Intro>
             <p className="text-xs text-slate-400 mb-3">
-              {workersModal.msg.tradeName && <span className="font-semibold text-slate-600">{workersModal.msg.tradeName}</span>}
-              {workersModal.tradeSlot?.totalHours ? ` · ${workersModal.tradeSlot.totalHours}h per worker` : ''}
+              {(workersModal.msg.tradeName || workersModal.msg.tradeNeeded) && <span className="font-semibold text-slate-600">{workersModal.msg.tradeName || workersModal.msg.tradeNeeded}</span>}
+              {workersModal.hours ? ` · ${workersModal.hours}h per worker` : ''}
             </p>
 
-            {/* Site name */}
+            {/* Site name — a Quick Search request has no project yet */}
             <div className="bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 mb-4">
-              <p className="text-xs font-semibold text-slate-600 truncate">🏗️ {workersModal.msg.site?.name}</p>
+              <p className="text-xs font-semibold text-slate-600 truncate">🏗️ {workersModal.msg.site?.name || workersModal.msg.sourceSite?.label || t.directRequest}</p>
               <p className="text-xs text-slate-400">📅 {workersModal.msg.requestedDate ? formatDate(workersModal.msg.requestedDate) : '—'}</p>
             </div>
 
@@ -329,15 +392,15 @@ export default function AvailabilityMessagesModal({ onClose, onApproved, asPage 
                   <span className="text-sm font-extrabold text-amber-700">
                     👷 {workersModal.slotsLeft} worker{workersModal.slotsLeft !== 1 ? 's' : ''} needed
                   </span>
-                  {workersModal.tradeSlot?.totalHours && (
+                  {workersModal.hours && (
                     <>
                       <span className="text-slate-300 text-xs">×</span>
                       <span className="text-sm font-extrabold text-violet-700">
-                        {workersModal.tradeSlot.totalHours}h each
+                        {workersModal.hours}h each
                       </span>
                       <span className="text-slate-300 text-xs">=</span>
                       <span className="text-sm font-extrabold text-emerald-700">
-                        {workersModal.slotsLeft * workersModal.tradeSlot.totalHours}h total
+                        {workersModal.slotsLeft * workersModal.hours}h total
                       </span>
                     </>
                   )}
@@ -376,20 +439,22 @@ export default function AvailabilityMessagesModal({ onClose, onApproved, asPage 
             )}
 
             {/* Total hours preview */}
-            {workersModal.tradeSlot?.totalHours && parseInt(workersModal.count) > 0 && (
+            {workersModal.hours && parseInt(workersModal.count) > 0 && (
               <p className="text-xs text-violet-600 font-semibold mb-2">
-                Total: {workersModal.tradeSlot.totalHours} h × {parseInt(workersModal.count) || 1} workers = {workersModal.tradeSlot.totalHours * (parseInt(workersModal.count) || 1)} h
+                Total: {workersModal.hours} h × {parseInt(workersModal.count) || 1} workers = {workersModal.hours * (parseInt(workersModal.count) || 1)} h
               </p>
             )}
           </div>
 
           <div className="px-6 pb-6 flex gap-2 mt-2">
+            <Tip text={t.tipConfirm} className="flex-1">
             <button
               onClick={handleApprove}
               className="flex-1 font-bold py-2.5 rounded-xl text-sm shadow transition-all active:scale-[0.98] bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 text-white shadow-emerald-200"
             >
               ✓ Approve
             </button>
+            </Tip>
             <button
               onClick={() => setWorkersModal(null)}
               className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 font-medium text-sm transition"

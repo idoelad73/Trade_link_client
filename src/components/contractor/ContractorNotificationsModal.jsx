@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
 import { getNotifications, markNotificationsRead } from '../../api/contractor.js';
 import useUIStore from '../../stores/uiStore.js';
+import useLiveStore from '../../stores/liveStore.js';
+import Intro from '../shared/Intro.jsx';
+import Tip from '../shared/Tip.jsx';
 
 const content = {
   en: {
@@ -11,6 +14,8 @@ const content = {
     on:       'on',
     for:      'for',
     close:    'Close',
+    intro:    'Trade pros who said they are free on the dates you asked about — review them, then mark them as read.',
+    markReadTip: 'Clears these alerts and closes this window; the bookings themselves are not changed.',
   },
   es: {
     title:    'Disponibilidad Confirmada',
@@ -20,6 +25,8 @@ const content = {
     on:       'el',
     for:      'para',
     close:    'Cerrar',
+    intro:    'Profesionales que dijeron estar libres en las fechas que consultaste: revísalos y márcalos como leídos.',
+    markReadTip: 'Borra estos avisos y cierra la ventana; las reservas no cambian.',
   },
 };
 
@@ -43,12 +50,13 @@ export default function ContractorNotificationsModal({ onClose, onRead }) {
     return () => document.removeEventListener('keydown', h);
   }, [onClose]);
 
+  const liveVersion = useLiveStore((s) => s.messagesVersion);   // bumps on every message change
   useEffect(() => {
     getNotifications()
       .then(setNotifications)
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, []);
+  }, [liveVersion]);
 
   const handleMarkRead = async () => {
     setMarking(true);
@@ -83,6 +91,7 @@ export default function ContractorNotificationsModal({ onClose, onRead }) {
             {!loading && (
               <p className="text-xs text-slate-400">{t.subtitle(notifications.length)}</p>
             )}
+            <Intro tone="amber">{t.intro}</Intro>
           </div>
           <button
             onClick={onClose}
@@ -144,6 +153,7 @@ export default function ContractorNotificationsModal({ onClose, onRead }) {
         {/* Footer */}
         <div className="px-6 py-4 border-t border-slate-100 flex gap-2">
           {notifications.length > 0 && (
+            <Tip text={t.markReadTip} className="flex-1">
             <button
               onClick={handleMarkRead}
               disabled={marking}
@@ -155,6 +165,7 @@ export default function ContractorNotificationsModal({ onClose, onRead }) {
                 </span>
               ) : t.markRead}
             </button>
+            </Tip>
           )}
           <button
             onClick={onClose}

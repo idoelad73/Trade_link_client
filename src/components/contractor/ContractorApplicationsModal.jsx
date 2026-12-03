@@ -3,6 +3,9 @@ import { getApplications, approveApplication, approveWorkerOffer, approveResched
 import useUIStore from '../../stores/uiStore.js';
 import { toast } from '../../utils/toast.js';
 import DepositSummaryModal from './DepositSummaryModal.jsx';
+import useLiveStore from '../../stores/liveStore.js';
+import Intro from '../shared/Intro.jsx';
+import Tip from '../shared/Tip.jsx';
 
 const content = {
   en: {
@@ -21,6 +24,11 @@ const content = {
     proposedDate:   'Proposed date',
     approvedToast:   (name) => `✅ Approval sent to ${name}`,
     alreadyAssigned: 'That trade already booked for that date',
+    intro:           'Trade pros who applied to your projects, offered workers or asked to move a date — review each one and approve or decline.',
+    approveTip:      'Books this pro for the proposed date on your project.',
+    approveOfferTip: 'Confirms these workers for the date; a direct request then asks for the refundable deposit.',
+    approveResTip:   'Moves this job to the new date the pro asked for.',
+    declineResTip:   'Keeps the original date and tells the pro the change was declined.',
   },
   es: {
     badge:       '📬 Solicitudes de Trabajo',
@@ -38,6 +46,11 @@ const content = {
     proposedDate:   'Fecha propuesta',
     approvedToast:   (name) => `✅ Aprobación enviada a ${name}`,
     alreadyAssigned: 'Ese profesional ya está reservado para esa fecha',
+    intro:           'Profesionales que se postularon a tus proyectos, ofrecieron trabajadores o pidieron cambiar una fecha: revisa cada uno y apruébalo o recházalo.',
+    approveTip:      'Reserva a este profesional para la fecha propuesta en tu proyecto.',
+    approveOfferTip: 'Confirma estos trabajadores para la fecha; en una solicitud directa luego se pide el depósito reembolsable.',
+    approveResTip:   'Mueve este trabajo a la nueva fecha que pidió el profesional.',
+    declineResTip:   'Mantiene la fecha original y avisa al profesional que se rechazó el cambio.',
   },
 };
 
@@ -55,6 +68,7 @@ export default function ContractorApplicationsModal({ onClose, onApproved, asPag
   const [actingReschedule, setActingReschedule] = useState(null);
   const [depositData,      setDepositData]      = useState(null); // direct-search deposit after worker offer approval
 
+  const liveVersion = useLiveStore((s) => s.messagesVersion);   // bumps on every message change
   useEffect(() => {
     getApplications()
       .then(({ applications: apps = [], reschedules: resc = [], workerOffers: offers = [] }) => {
@@ -64,7 +78,7 @@ export default function ContractorApplicationsModal({ onClose, onApproved, asPag
       })
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, []);
+  }, [liveVersion]);
 
   useEffect(() => {
     if (asPage) return;
@@ -92,6 +106,9 @@ export default function ContractorApplicationsModal({ onClose, onApproved, asPag
     } catch (err) {
       if (err?.response?.status === 409 && err.response.data?.alreadyAssigned) {
         toast.error(t.alreadyAssigned, { duration: 4000 });
+      } else if (['no_hourly_rate', 'no_job_hours'].includes(err?.response?.data?.code)) {
+        // The deposit can't be calculated (no rate / no job hours) — the server says what to do
+        toast.error(err.response.data.message, { duration: 9000 });
       } else {
         console.error(err);
       }
@@ -124,6 +141,7 @@ export default function ContractorApplicationsModal({ onClose, onApproved, asPag
               {t.badge}
             </div>
             <h2 className="text-xl font-extrabold text-slate-800">{t.title}</h2>
+            <Intro>{t.intro}</Intro>
           </div>
           {!asPage && (
           <button
@@ -239,6 +257,7 @@ export default function ContractorApplicationsModal({ onClose, onApproved, asPag
                               🔒 {t.alreadyAssigned}
                             </div>
                           ) : (
+                            <Tip text={t.approveTip} block>
                             <button
                               onClick={() => handleApprove(app)}
                               disabled={!!approving}
@@ -246,6 +265,7 @@ export default function ContractorApplicationsModal({ onClose, onApproved, asPag
                             >
                               {approving === app._id ? t.approving : t.approve}
                             </button>
+                            </Tip>
                           )}
                         </div>
                       );
@@ -370,6 +390,7 @@ export default function ContractorApplicationsModal({ onClose, onApproved, asPag
                           ✓ {workers} worker{workers !== 1 ? 's' : ''} confirmed
                         </p>
                       ) : (
+                      <Tip text={t.approveOfferTip} block>
                       <button
                         onClick={async () => {
                           setApprovingOffer(offer._id);
@@ -397,7 +418,11 @@ export default function ContractorApplicationsModal({ onClose, onApproved, asPag
                               });
                             }
                           } catch (err) {
-                            toast.error('Failed to approve. Please try again.');
+                            // e.g. the trade pro has no hourly rate yet, or the trade has no job hours —
+                            // say so instead of a generic error
+                            toast.error(['no_hourly_rate', 'no_job_hours'].includes(err?.response?.data?.code)
+                              ? err.response.data.message
+                              : 'Failed to approve. Please try again.', { duration: 9000 });
                           } finally {
                             setApprovingOffer(null);
                           }
@@ -407,6 +432,7 @@ export default function ContractorApplicationsModal({ onClose, onApproved, asPag
                       >
                         {approvingOffer === offer._id ? '…' : `✓ Approve ${workers} Worker${workers !== 1 ? 's' : ''}`}
                       </button>
+                      </Tip>
                       )}
                     </div>
                   </div>
@@ -463,6 +489,7 @@ export default function ContractorApplicationsModal({ onClose, onApproved, asPag
                         ✓ New date approved
                       </p>
                     ) : (<>
+                    <Tip text={t.approveResTip} className="flex-1">
                     <button
                       onClick={async () => {
                         setActingReschedule(msg._id + '_approve');
@@ -479,6 +506,8 @@ export default function ContractorApplicationsModal({ onClose, onApproved, asPag
                     >
                       {actingReschedule === msg._id + '_approve' ? '…' : '✓ Approve'}
                     </button>
+                    </Tip>
+                    <Tip text={t.declineResTip} className="flex-1">
                     <button
                       onClick={async () => {
                         setActingReschedule(msg._id + '_decline');
@@ -494,6 +523,7 @@ export default function ContractorApplicationsModal({ onClose, onApproved, asPag
                     >
                       {actingReschedule === msg._id + '_decline' ? '…' : '✕ Decline'}
                     </button>
+                    </Tip>
                     </>)}
                   </div>
                 </div>

@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { uploadGradePhoto } from '../../api/contractor.js';
 import { toast } from '../../utils/toast.js';
+import Intro from '../shared/Intro.jsx';
+import Tip, { InfoTip } from '../shared/Tip.jsx';
 
 const GRADE_LABELS = {
   1: { label: 'Poor',      emoji: '😞', color: '#ef4444' },
@@ -92,7 +94,8 @@ export default function TradeGradeModal({ trade, onSubmit, onClose }) {
           </div>
 
           {/* Heading */}
-          <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4 text-center">Rate this trade professional</p>
+          <p className="text-xs font-bold text-slate-400 uppercase tracking-widest text-center">Rate this trade professional<InfoTip text="Tap 1 to 5 stars — 1 is poor, 5 is excellent." /></p>
+          <Intro className="text-center mb-4">Pick a star rating for this job, add an optional comment and photos, then submit.</Intro>
 
           {/* Stars */}
           <div className="flex justify-center gap-2 mb-3">
@@ -139,7 +142,7 @@ export default function TradeGradeModal({ trade, onSubmit, onClose }) {
           {/* Photo upload */}
           <div className="mb-5">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-slate-500">📸 Photos</span>
+              <span className="text-xs font-semibold text-slate-500">📸 Photos<InfoTip text="Optional photos of the finished work; they appear with your review." /></span>
               <span className="text-[10px] text-slate-400">{photos.length}/{MAX_PHOTOS}</span>
             </div>
 
@@ -165,6 +168,7 @@ export default function TradeGradeModal({ trade, onSubmit, onClose }) {
               ))}
 
               {photos.length < MAX_PHOTOS && (
+                <Tip text="Choose a JPG, PNG or WebP photo from your device.">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
@@ -174,6 +178,7 @@ export default function TradeGradeModal({ trade, onSubmit, onClose }) {
                   <span className="text-xl leading-none">📷</span>
                   <span className="text-[9px] mt-0.5 font-semibold">Add</span>
                 </button>
+                </Tip>
               )}
             </div>
 
@@ -191,6 +196,7 @@ export default function TradeGradeModal({ trade, onSubmit, onClose }) {
 
           {/* Buttons */}
           <div className="flex gap-3">
+            <Tip text="Saves your rating and review on this pro's profile." className="flex-1">
             <button
               type="button"
               onClick={handleSubmit}
@@ -200,6 +206,7 @@ export default function TradeGradeModal({ trade, onSubmit, onClose }) {
             >
               {loading ? 'Submitting…' : uploadingCount > 0 ? `Uploading ${uploadingCount}…` : '✓ Submit Grade'}
             </button>
+            </Tip>
             <button
               type="button"
               onClick={onClose}

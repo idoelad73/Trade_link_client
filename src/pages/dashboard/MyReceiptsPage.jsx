@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { jsPDF } from 'jspdf';
 import useUIStore from '../../stores/uiStore.js';
 import { getMyReceipts, getReceiptFilters } from '../../api/contractor.js';
+import Intro from '../../components/shared/Intro.jsx';
+import Tip, { InfoTip } from '../../components/shared/Tip.jsx';
 
 const content = {
   en: {
@@ -24,7 +26,16 @@ const content = {
       btn_clear: 'Clear',
       no_trades: 'No trades with orders yet',
       no_sites: 'No projects yet',
+      tip_trade: 'Show only receipts for one trade pro you have paid.',
+      tip_site: 'Show only receipts for one of your projects.',
+      tip_dates: 'Limit receipts to work done between these two dates.',
+      tip_clear: 'Removes all filters and shows every receipt again.',
     },
+    intro: 'A receipt for every payment you approved — filter the list, preview a receipt or download it as a PDF.',
+    modalIntro: 'Full details of this payment; download it as a PDF to keep for your records.',
+    backTip: 'Returns to your contractor dashboard.',
+    previewTip: 'Opens this receipt in a window on screen.',
+    downloadTip: 'Saves this receipt to your device as a PDF file.',
   },
   es: {
     title: 'Mis Recibos',
@@ -45,7 +56,16 @@ const content = {
       btn_clear: 'Limpiar',
       no_trades: 'Aún no hay oficios con órdenes',
       no_sites: 'Aún no hay proyectos',
+      tip_trade: 'Muestra solo los recibos de un profesional al que hayas pagado.',
+      tip_site: 'Muestra solo los recibos de uno de tus proyectos.',
+      tip_dates: 'Limita los recibos al trabajo hecho entre estas dos fechas.',
+      tip_clear: 'Quita todos los filtros y vuelve a mostrar todos los recibos.',
     },
+    intro: 'Un recibo por cada pago que aprobaste: filtra la lista, ve un recibo o descárgalo en PDF.',
+    modalIntro: 'Todos los detalles de este pago; descárgalo en PDF para guardarlo en tus registros.',
+    backTip: 'Vuelve a tu panel de contratista.',
+    previewTip: 'Abre este recibo en una ventana en pantalla.',
+    downloadTip: 'Guarda este recibo en tu dispositivo como archivo PDF.',
   },
 };
 
@@ -147,6 +167,7 @@ function ReceiptModal({ r, t, onClose }) {
               <p className="text-xs font-semibold uppercase tracking-widest opacity-80 mb-1">TradeLink</p>
               <h2 className="text-xl sm:text-2xl font-extrabold">{t.modal.title}</h2>
               <p className="text-sm opacity-75 mt-0.5">{fmtDate(r.date)}</p>
+              <Intro tone="white">{t.modalIntro}</Intro>
             </div>
             <div className="text-right flex-shrink-0">
               <p className="text-xs opacity-70 mb-0.5">Receipt No.</p>
@@ -195,9 +216,9 @@ function ReceiptModal({ r, t, onClose }) {
           <button onClick={onClose} className="flex-1 py-3 rounded-2xl border border-slate-200 text-slate-600 font-semibold text-sm hover:bg-slate-50 transition">
             {t.modal.close}
           </button>
-          <button onClick={() => generatePDF(r)} className="flex-1 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-sky-500 text-white font-semibold text-sm hover:opacity-90 transition shadow-lg shadow-emerald-100 flex items-center justify-center gap-2">
+          <Tip text={t.downloadTip} className="flex-1"><button onClick={() => generatePDF(r)} className="flex-1 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-sky-500 text-white font-semibold text-sm hover:opacity-90 transition shadow-lg shadow-emerald-100 flex items-center justify-center gap-2">
             ⬇️ {t.modal.download}
-          </button>
+          </button></Tip>
         </div>
       </div>
     </div>
@@ -251,7 +272,7 @@ function SearchPanel({ t, onSearch, loading }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {/* Trade professional — only those with orders against this contractor */}
         <div>
-          <label className="text-xs font-semibold text-slate-400 uppercase tracking-wide block mb-1">{s.label_trade}</label>
+          <label className="text-xs font-semibold text-slate-400 uppercase tracking-wide block mb-1">{s.label_trade}<InfoTip text={s.tip_trade} /></label>
           <div className="relative">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none">🔧</span>
             <select
@@ -276,7 +297,7 @@ function SearchPanel({ t, onSearch, loading }) {
 
         {/* Project / site — every project card this contractor owns */}
         <div>
-          <label className="text-xs font-semibold text-slate-400 uppercase tracking-wide block mb-1">{s.label_site}</label>
+          <label className="text-xs font-semibold text-slate-400 uppercase tracking-wide block mb-1">{s.label_site}<InfoTip text={s.tip_site} /></label>
           <div className="relative">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none">📍</span>
             <select
@@ -301,7 +322,7 @@ function SearchPanel({ t, onSearch, loading }) {
       {/* Date range */}
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="text-xs font-semibold text-slate-400 uppercase tracking-wide block mb-1">{s.label_from}</label>
+          <label className="text-xs font-semibold text-slate-400 uppercase tracking-wide block mb-1">{s.label_from}<InfoTip text={s.tip_dates} /></label>
           <input
             type="date"
             value={dateFrom}
@@ -326,12 +347,14 @@ function SearchPanel({ t, onSearch, loading }) {
           {loading && (
             <span className="w-3.5 h-3.5 border-2 border-emerald-300 border-t-emerald-500 rounded-full animate-spin" />
           )}
+          <Tip text={s.tip_clear}>
           <button
             onClick={handleClear}
             className="px-5 py-2 rounded-xl border border-slate-200 text-slate-500 font-semibold text-sm hover:bg-slate-50 transition"
           >
             ✕ {s.btn_clear}
           </button>
+          </Tip>
         </div>
       )}
     </div>
@@ -363,7 +386,7 @@ export default function MyReceiptsPage() {
 
       <div className="bg-white/80 backdrop-blur-sm border-b border-slate-100 px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between sticky top-0 z-10 gap-2">
         <div className="flex items-center gap-2 sm:gap-4 min-w-0">
-          <button onClick={() => navigate('/dashboard/contractor')} className="text-sm font-semibold text-amber-600 hover:text-amber-700 transition flex-shrink-0">{t.back}</button>
+          <Tip text={t.backTip} side="bottom" className="flex-shrink-0"><button onClick={() => navigate('/dashboard/contractor')} className="text-sm font-semibold text-amber-600 hover:text-amber-700 transition flex-shrink-0">{t.back}</button></Tip>
           <div className="h-5 w-px bg-slate-200 flex-shrink-0" />
           <h1 className="text-base sm:text-lg font-extrabold text-slate-800 truncate">🧾 {t.title}</h1>
         </div>
@@ -372,6 +395,7 @@ export default function MyReceiptsPage() {
 
       <div className="max-w-5xl mx-auto px-4 py-6 sm:py-8">
 
+        <Intro className="mb-4">{t.intro}</Intro>
         <SearchPanel t={t} onSearch={fetchReceipts} loading={loading} />
 
         {loading && (
@@ -431,12 +455,12 @@ export default function MyReceiptsPage() {
 
                     {/* Actions */}
                     <div className="mt-2 sm:mt-4 flex gap-2 justify-end">
-                      <button onClick={() => setPreview(r)} className="flex items-center gap-1 sm:gap-1.5 text-xs font-semibold px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition active:scale-95">
+                      <Tip text={t.previewTip}><button onClick={() => setPreview(r)} className="flex items-center gap-1 sm:gap-1.5 text-xs font-semibold px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition active:scale-95">
                         🔍 {t.preview}
-                      </button>
-                      <button onClick={() => generatePDF(r)} className="flex items-center gap-1 sm:gap-1.5 text-xs font-semibold px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-sky-500 text-white hover:opacity-90 shadow shadow-emerald-100 transition active:scale-95">
+                      </button></Tip>
+                      <Tip text={t.downloadTip}><button onClick={() => generatePDF(r)} className="flex items-center gap-1 sm:gap-1.5 text-xs font-semibold px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-sky-500 text-white hover:opacity-90 shadow shadow-emerald-100 transition active:scale-95">
                         ⬇️ {t.download}
-                      </button>
+                      </button></Tip>
                     </div>
                   </div>
                 </div>

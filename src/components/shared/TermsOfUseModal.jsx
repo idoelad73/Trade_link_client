@@ -10,6 +10,8 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import terms from '../../constants/terms_of_use.json';
 import useUIStore from '../../stores/uiStore.js';
+import Tip from './Tip.jsx';
+import Intro from './Intro.jsx';
 
 const content = {
   en: {
@@ -20,6 +22,9 @@ const content = {
     close:      'Close',
     accept:     'I agree',
     scrollHint: 'Scroll to the end to continue',
+    intro:      'The rules for using TradeLink; read them to the end before you agree.',
+    tipDownload: 'Opens the signed PDF copy of these terms in a new tab.',
+    tipAccept:  'Ticks the Terms of Use box on your sign-up form and closes this window.',
   },
   es: {
     badge:      '📄 Términos de Uso',
@@ -29,6 +34,9 @@ const content = {
     close:      'Cerrar',
     accept:     'Acepto',
     scrollHint: 'Desplázate hasta el final para continuar',
+    intro:      'Las reglas para usar TradeLink; léelas hasta el final antes de aceptar.',
+    tipDownload: 'Abre la copia firmada en PDF de estos términos en una pestaña nueva.',
+    tipAccept:  'Marca la casilla de Términos de Uso en tu formulario de registro y cierra esta ventana.',
   },
 };
 
@@ -85,6 +93,7 @@ export default function TermsOfUseModal({ onClose, onAccept }) {
             <p className="text-[11px] text-slate-400 mt-0.5">
               {t.effective(terms.effectiveDate)} · {t.operator}: {terms.operator}
             </p>
+            <Intro tone="amber">{t.intro}</Intro>
           </div>
           <button
             onClick={onClose}
@@ -127,27 +136,31 @@ export default function TermsOfUseModal({ onClose, onAccept }) {
 
         {/* Footer */}
         <div className="px-5 sm:px-7 py-3 border-t border-slate-100 flex items-center gap-2 flex-shrink-0 flex-wrap">
-          <a
-            href={terms.pdf}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-xs font-semibold text-sky-600 hover:text-sky-700 hover:underline"
-          >
-            {t.download}
-          </a>
+          <Tip text={t.tipDownload}>
+            <a
+              href={terms.pdf}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs font-semibold text-sky-600 hover:text-sky-700 hover:underline"
+            >
+              {t.download}
+            </a>
+          </Tip>
           <div className="flex-1" />
           {onAccept ? (
             <>
               {!reachedEnd && (
                 <span className="text-[11px] text-slate-400">{t.scrollHint}</span>
               )}
-              <button
-                onClick={() => { onAccept(); onClose(); }}
-                disabled={!reachedEnd}
-                className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-400 hover:from-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs transition active:scale-95"
-              >
-                ✓ {t.accept}
-              </button>
+              <Tip text={t.tipAccept}>
+                <button
+                  onClick={() => { onAccept(); onClose(); }}
+                  disabled={!reachedEnd}
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-400 hover:from-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs transition active:scale-95"
+                >
+                  ✓ {t.accept}
+                </button>
+              </Tip>
             </>
           ) : (
             <button

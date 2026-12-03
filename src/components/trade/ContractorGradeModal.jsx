@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { uploadContractorGradePhoto } from '../../api/trade.js';
 import { toast } from '../../utils/toast.js';
+import Intro from '../shared/Intro.jsx';
+import Tip, { InfoTip } from '../shared/Tip.jsx';
 
 const GRADE_LABELS = {
   1: { label: 'Poor',      emoji: '😞', color: '#ef4444' },
@@ -90,7 +92,8 @@ export default function ContractorGradeModal({ contractor, onSubmit, onClose }) 
             </div>
           </div>
 
-          <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4 text-center">Rate this contractor</p>
+          <p className="text-xs font-bold text-slate-400 uppercase tracking-widest text-center">Rate this contractor<InfoTip text="Tap 1 to 5 stars — 1 is poor, 5 is excellent." side="bottom" /></p>
+          <Intro className="text-center mb-4">Pick a star rating for how this contractor was to work for, add an optional comment or photos, then submit.</Intro>
 
           {/* Stars */}
           <div className="flex justify-center gap-2 mb-3">
@@ -146,11 +149,13 @@ export default function ContractorGradeModal({ contractor, onSubmit, onClose }) 
                 </div>
               ))}
               {photos.length < MAX_PHOTOS && (
+                <Tip text="Attach a photo (JPG, PNG or WebP) to back up your review.">
                 <button type="button" onClick={() => fileInputRef.current?.click()}
                   className="w-16 h-16 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 flex flex-col items-center justify-center text-slate-400 hover:text-slate-600 transition flex-shrink-0">
                   <span className="text-xl leading-none">📷</span>
                   <span className="text-[9px] mt-0.5 font-semibold">Add</span>
                 </button>
+                </Tip>
               )}
             </div>
             <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handlePhotoAdd} />
@@ -159,12 +164,14 @@ export default function ContractorGradeModal({ contractor, onSubmit, onClose }) 
           {error && <p className="text-xs text-red-500 text-center mb-4">{error}</p>}
 
           <div className="flex gap-3">
+            <Tip text="Saves your rating and review for this contractor — it can't be changed afterwards." className="flex-1">
             <button type="button" onClick={handleSubmit}
               disabled={loading || !selected || uploadingCount > 0}
               className="flex-1 py-3 rounded-2xl text-sm font-bold text-white shadow transition-all active:scale-[0.98] disabled:opacity-50"
               style={{ background: selected ? `linear-gradient(135deg,${GRADE_LABELS[selected].color},#818cf8)` : '#94a3b8' }}>
               {loading ? 'Submitting…' : uploadingCount > 0 ? `Uploading ${uploadingCount}…` : '✓ Submit Grade'}
             </button>
+            </Tip>
             <button type="button" onClick={onClose}
               className="px-5 py-3 rounded-2xl border border-slate-200 text-slate-500 hover:bg-slate-50 font-semibold text-sm transition">
               Cancel

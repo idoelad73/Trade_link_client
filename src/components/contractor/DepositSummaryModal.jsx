@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { createDepositIntent } from '../../api/stripe.js';
 import StripePaymentModal from './StripePaymentModal.jsx';
+import Intro from '../shared/Intro.jsx';
+import Tip from '../shared/Tip.jsx';
 
 // messageId is set for direct/quick-search deposits (no siteId); siteId for regular flow.
 export default function DepositSummaryModal({ siteId, messageId, siteName, rows, total, onClose, onSuccess }) {
@@ -48,6 +50,7 @@ export default function DepositSummaryModal({ siteId, messageId, siteName, rows,
           <div className="min-w-0">
             <p className="text-white font-extrabold text-base leading-tight truncate">🔒 Security Deposit</p>
             <p className="text-violet-200 text-xs mt-0.5 truncate">{siteName}</p>
+            <Intro tone="white">Check the deposit for each booked trade pro, then authorize the hold on your card to secure the booking.</Intro>
           </div>
           <button
             onClick={onClose}
@@ -126,6 +129,7 @@ export default function DepositSummaryModal({ siteId, messageId, siteName, rows,
 
         {/* Footer */}
         <div className="px-5 pb-5 pt-3 border-t border-slate-100 flex-shrink-0 space-y-2">
+          <Tip text="Places a refundable hold for this total on your card — nothing is charged yet." block>
           <button
             onClick={handleAuthorize}
             disabled={loading || total <= 0}
@@ -135,6 +139,7 @@ export default function DepositSummaryModal({ siteId, messageId, siteName, rows,
               ? <><span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />Processing…</>
               : `🔒 Authorize Deposit $${total.toFixed(2)}`}
           </button>
+          </Tip>
           <button
             onClick={onClose}
             className="w-full py-2 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 font-medium text-sm transition"

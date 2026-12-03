@@ -8,6 +8,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import { getSiteMessages } from '../../api/contractor.js';
 import useUIStore from '../../stores/uiStore.js';
+import useLiveStore from '../../stores/liveStore.js';
+import Intro from '../shared/Intro.jsx';
+import { InfoTip } from '../shared/Tip.jsx';
 
 const content = {
   en: {
@@ -23,6 +26,8 @@ const content = {
     deposit:  'Deposit',
     hours:    'Hours',
     amount:   'Amount',
+    intro:    'A read-only history of every message for this project — approve or decline requests on your Applications page.',
+    filterTip: 'Use the buttons below to show only one kind of message.',
   },
   es: {
     badge:    '📬 Estado de Mensajes',
@@ -37,6 +42,8 @@ const content = {
     deposit:  'Depósito',
     hours:    'Horas',
     amount:   'Monto',
+    intro:    'Historial de solo lectura de todos los mensajes de este proyecto: aprueba o rechaza solicitudes desde Solicitudes de Trabajo.',
+    filterTip: 'Usa los botones de abajo para ver solo un tipo de mensaje.',
   },
 };
 
@@ -73,6 +80,7 @@ export default function SiteMessagesModal({ site, onClose }) {
   const [error,    setError]    = useState('');
   const [filter,   setFilter]   = useState('all');
 
+  const liveVersion = useLiveStore((s) => s.messagesVersion);   // bumps on every message change
   useEffect(() => {
     let cancelled = false;
     getSiteMessages(site._id)
@@ -80,7 +88,7 @@ export default function SiteMessagesModal({ site, onClose }) {
       .catch(() => { if (!cancelled) setError('Failed to load messages.'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [site._id]);
+  }, [site._id, liveVersion]);
 
   useEffect(() => {
     const h = (e) => { if (e.key === 'Escape') onClose(); };
@@ -111,7 +119,8 @@ export default function SiteMessagesModal({ site, onClose }) {
               {t.badge}
             </span>
             <h3 className="text-sm font-extrabold text-slate-800 mt-1.5 truncate">🏗️ {site.name}</h3>
-            {!loading && <p className="text-[11px] text-slate-400 mt-0.5">{t.count(messages.length)}</p>}
+            <Intro tone="amber">{t.intro}</Intro>
+            {!loading && <p className="text-[11px] text-slate-400 mt-0.5">{t.count(messages.length)}{types.length > 1 && <InfoTip text={t.filterTip} side="bottom" />}</p>}
           </div>
           <button
             onClick={onClose}

@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import useUIStore from '../../stores/uiStore.js';
 import useAuthStore from '../../stores/authStore.js';
 import { requestPayout } from '../../api/tradeWallet.js';
+import Intro from '../shared/Intro.jsx';
+import Tip, { InfoTip } from '../shared/Tip.jsx';
 
 // "Payout" dialog: asks only for the bank routing + account number (no SSN).
 // The numbers are tokenized by Stripe.js in the browser — TradeLink's server
@@ -36,6 +38,16 @@ const content = {
     saveBank:  'Save bank account',
     clearingHint: 'Card payments take about 2 business days to clear. Save your bank now — then press Payout again once the money is available.',
     savedTitle:'Bank account saved',
+    introPay:   'Check the amount, choose or add the bank account to receive it, then confirm the transfer.',
+    introSave:  'Add the bank account where you want your earnings sent; the money can go out once Stripe releases it.',
+    tipChange:  'Enter a new routing and account number instead of the saved one.',
+    tipKeep:    'Go back to sending the money to the bank account already on file.',
+    tipRouting: 'The 9-digit number at the bottom left of your checks, or in your banking app.',
+    tipAccount: 'Your checking or savings account number, printed next to the routing number on checks.',
+    tipTos:     'Stripe moves your earnings; you only need to accept its terms once, before your first transfer.',
+    tipVerify:  "Opens Stripe's secure page to confirm your identity so transfers can be released.",
+    tipSubmit:  'Sends all the money available in your wallet to your bank — usually arrives in 1–2 business days.',
+    tipSave:    'Stores this bank account now so you can send the money as soon as it is released.',
     savedText: (a, b) => `Your bank ••${b} is saved. ${a} is still clearing at Stripe (usually about 2 business days) — press Payout again once it's available.`,
   },
   es: {
@@ -67,6 +79,16 @@ const content = {
     saveBank:  'Guardar cuenta bancaria',
     clearingHint: 'Los pagos con tarjeta tardan unos 2 días hábiles en liberarse. Guarda tu banco ahora y presiona Retirar de nuevo cuando el dinero esté disponible.',
     savedTitle:'Cuenta bancaria guardada',
+    introPay:   'Revisa el monto, elige o agrega la cuenta bancaria que lo recibirá y confirma la transferencia.',
+    introSave:  'Agrega la cuenta bancaria donde quieres recibir tus ganancias; el dinero podrá enviarse cuando Stripe lo libere.',
+    tipChange:  'Ingresa un nuevo número de ruta y de cuenta en lugar de la cuenta guardada.',
+    tipKeep:    'Vuelve a enviar el dinero a la cuenta bancaria que ya tienes registrada.',
+    tipRouting: 'El número de 9 dígitos en la parte inferior izquierda de tus cheques o en tu app bancaria.',
+    tipAccount: 'El número de tu cuenta de cheques o ahorros, impreso junto al número de ruta en los cheques.',
+    tipTos:     'Stripe mueve tus ganancias; solo necesitas aceptar sus términos una vez, antes de tu primera transferencia.',
+    tipVerify:  'Abre la página segura de Stripe para confirmar tu identidad y liberar las transferencias.',
+    tipSubmit:  'Envía todo el dinero disponible en tu billetera a tu banco; normalmente llega en 1–2 días hábiles.',
+    tipSave:    'Guarda esta cuenta bancaria ahora para enviar el dinero en cuanto se libere.',
     savedText: (a, b) => `Tu banco ••${b} está guardado. ${a} aún está en proceso en Stripe (unos 2 días hábiles) — presiona Retirar de nuevo cuando esté disponible.`,
   },
 };
@@ -183,6 +205,7 @@ export default function PayoutModal({ wallet, onClose, onPaid, onVerify }) {
             <div className="flex items-start justify-between">
               <div>
                 <h3 className="text-lg font-extrabold text-slate-800">🏦 {t.title}</h3>
+                <Intro tone="sky">{clearingOnly ? t.introSave : t.introPay}</Intro>
                 <p className="text-xs text-slate-400 mt-0.5">{clearingOnly ? t.clearingAmt : t.amount}</p>
                 <p className="text-3xl font-extrabold text-sky-600 tabular-nums">{money(amount)}</p>
               </div>
@@ -193,19 +216,19 @@ export default function PayoutModal({ wallet, onClose, onPaid, onVerify }) {
             {wallet.bank && !newBank ? (
               <div className="rounded-2xl border border-sky-100 bg-sky-50/50 px-4 py-3">
                 <p className="text-sm font-semibold text-sky-800">{t.useBank(wallet.bank)}</p>
-                <button type="button" onClick={() => setNewBank(true)} className="text-xs text-sky-600 underline mt-1">{t.change}</button>
+                <Tip text={t.tipChange}><button type="button" onClick={() => setNewBank(true)} className="text-xs text-sky-600 underline mt-1">{t.change}</button></Tip>
               </div>
             ) : (
               <div className="space-y-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">
-                    {t.routing} <span className="font-normal normal-case text-slate-400">({routing.length}/9)</span>
+                    {t.routing} <span className="font-normal normal-case text-slate-400">({routing.length}/9)</span><InfoTip text={t.tipRouting} />
                   </label>
                   <input className={inputCls} inputMode="numeric" autoComplete="off" maxLength={9}
                     placeholder="110000000" value={routing} onChange={(e) => setRouting(digits(e.target.value))} />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.account}</label>
+                  <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.account}<InfoTip text={t.tipAccount} /></label>
                   <input className={inputCls} inputMode="numeric" autoComplete="off" maxLength={17}
                     placeholder="000123456789" value={account} onChange={(e) => setAccount(digits(e.target.value))} />
                 </div>
@@ -216,7 +239,7 @@ export default function PayoutModal({ wallet, onClose, onPaid, onVerify }) {
                   <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">{t.passwordHint}</p>
                 </div>
                 {wallet.bank && (
-                  <button type="button" onClick={() => setNewBank(false)} className="text-xs text-sky-600 underline">{t.keep}</button>
+                  <Tip text={t.tipKeep}><button type="button" onClick={() => setNewBank(false)} className="text-xs text-sky-600 underline">{t.keep}</button></Tip>
                 )}
               </div>
             )}
@@ -229,6 +252,7 @@ export default function PayoutModal({ wallet, onClose, onPaid, onVerify }) {
                   {t.tos.split(t.tosLink)[0]}
                   <a href="https://stripe.com/legal/connect-account" target="_blank" rel="noopener noreferrer" className="text-sky-500 underline">{t.tosLink}</a>
                   {t.tos.split(t.tosLink)[1]}
+                  <InfoTip text={t.tipTos} />
                 </span>
               </label>
             )}
@@ -238,16 +262,20 @@ export default function PayoutModal({ wallet, onClose, onPaid, onVerify }) {
             )}
             {error && <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-600">{error}</div>}
             {needsVerify && onVerify && (
+              <Tip text={t.tipVerify} block>
               <button type="button" onClick={onVerify}
                 className="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-white font-extrabold shadow transition">
                 🪪 {t.verify}
               </button>
+              </Tip>
             )}
 
+            <Tip text={clearingOnly ? t.tipSave : t.tipSubmit} block>
             <button type="submit" disabled={sending}
               className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-500 to-amber-400 text-white font-extrabold shadow-lg shadow-sky-200 hover:shadow-xl active:scale-[0.99] transition disabled:opacity-60">
               {sending ? t.sending : clearingOnly ? t.saveBank : t.submit(money(amount))}
             </button>
+            </Tip>
             <p className="text-[11px] text-slate-400 text-center leading-relaxed">{t.secure}</p>
           </form>
         )}

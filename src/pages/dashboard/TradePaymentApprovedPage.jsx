@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import useUIStore from '../../stores/uiStore.js';
 import { getPaymentApproved } from '../../api/trade.js';
 import UpdateOrderModal from '../../components/trade/UpdateOrderModal.jsx';
+import Intro from '../../components/shared/Intro.jsx';
+import Tip from '../../components/shared/Tip.jsx';
 
 // ── i18n ──────────────────────────────────────────────────────────────────────
 const content = {
@@ -23,6 +25,9 @@ const content = {
     updateOrder:  'Update Order',
     totalHours:   'Total Hours',
     totalEarned:  'Total Earned',
+    intro:        'See which of your submitted work hours contractors approved or rejected; fix rejected ones with Update Order.',
+    tipBack:      'Returns to your schedule.',
+    tipUpdate:    'Correct the hours the contractor rejected and send them again for approval.',
   },
   es: {
     back:       '← Volver al Calendario',
@@ -41,6 +46,9 @@ const content = {
     updateOrder:  'Actualizar Orden',
     totalHours:   'Total Horas',
     totalEarned:  'Total Ganado',
+    intro:        'Mira qué horas enviadas aprobaron o rechazaron los contratistas; corrige las rechazadas con Actualizar Orden.',
+    tipBack:      'Vuelve a tu calendario.',
+    tipUpdate:    'Corrige las horas que el contratista rechazó y envíalas de nuevo para su aprobación.',
   },
 };
 
@@ -116,12 +124,14 @@ function OrderRow({ order, t, onUpdateOrder }) {
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-red-100 text-red-700 border-red-300">
               ❌ {t.rejected}
             </span>
+            <Tip text={t.tipUpdate}>
             <button
               onClick={() => onUpdateOrder(order)}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-500 hover:bg-violet-400 text-white text-xs font-bold shadow shadow-violet-200 transition-all active:scale-95"
             >
               🔄 {t.updateOrder}
             </button>
+            </Tip>
           </>
         ) : isPending ? (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-amber-100 text-amber-700 border-amber-300">
@@ -196,12 +206,14 @@ export default function TradePaymentApprovedPage() {
       {/* Sticky header */}
       <div className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-100 shadow-sm">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-4">
+          <Tip text={t.tipBack} side="bottom" className="flex-shrink-0">
           <button
             onClick={() => navigate('/dashboard/trade')}
             className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-emerald-600 bg-slate-100 hover:bg-emerald-50 px-3 py-1.5 rounded-xl transition flex-shrink-0"
           >
             {t.back}
           </button>
+          </Tip>
           <div className="flex-1 min-w-0">
             <h1 className="text-base sm:text-lg font-extrabold text-slate-800 leading-none flex items-center gap-2">
               <span className="text-xl">💵</span>
@@ -212,6 +224,7 @@ export default function TradePaymentApprovedPage() {
                 </span>
               )}
             </h1>
+            <Intro>{t.intro}</Intro>
             {!loading && (
               <p className="text-[11px] text-slate-400 mt-0.5">{t.subtitle(approved.length, rejected.length, pending.length)}</p>
             )}
@@ -301,10 +314,13 @@ export default function TradePaymentApprovedPage() {
       {updateTarget && (
         <UpdateOrderModal
           siteId      ={updateTarget.site_id?._id ?? updateTarget.site_id}
-          siteName    ={updateTarget.site_id?.name    ?? ''}
+          // Quick Search jobs have no project — the new order goes to the contractor
+          contractorId={updateTarget.contractor_id?._id ?? updateTarget.contractor_id}
+          siteName    ={updateTarget.site_id?.name ?? updateTarget.contractor_id?.companyName ?? ''}
           siteAddress ={updateTarget.site_id?.address ?? ''}
           date        ={updateTarget.date}
           hourlyRate  ={updateTarget.hourly_rate}
+          workersNo   ={updateTarget.workers_no}
           onClose     ={() => setUpdateTarget(null)}
           onSent      ={() => {
             // Remove the resubmitted rejected notice from local state;

@@ -6,6 +6,8 @@
 import { useState } from 'react';
 import { submitTradeGrade } from '../../api/contractor.js';
 import TradeGradeModal from './TradeGradeModal.jsx';
+import Intro from '../shared/Intro.jsx';
+import Tip from '../shared/Tip.jsx';
 
 export default function TradeGradesListModal({ trades: initialTrades, onClose }) {
   const [trades,   setTrades]   = useState(initialTrades);
@@ -45,6 +47,7 @@ export default function TradeGradesListModal({ trades: initialTrades, onClose })
                 ⭐ Trade Reviews
               </div>
               <h2 className="text-xl font-extrabold text-slate-800">Rate Your Trade Pros</h2>
+              <Intro tone="amber">Pros whose finished jobs you approved — tap the star next to each one to leave a rating.</Intro>
               <p className="text-xs text-slate-400 mt-0.5">
                 {trades.length} professional{trades.length !== 1 ? 's' : ''} awaiting your review
               </p>
@@ -94,14 +97,15 @@ export default function TradeGradesListModal({ trades: initialTrades, onClose })
                       {STARS[submittedGrade]}
                     </span>
                   ) : (
+                    <Tip text="Opens a short form to rate this pro's work on this job." className="flex-shrink-0">
                     <button
                       type="button"
                       onClick={() => setGrading(trade)}
-                      title="Rate this trade professional"
                       className="flex-shrink-0 w-10 h-10 rounded-xl bg-amber-100 hover:bg-amber-400 text-amber-600 hover:text-white flex items-center justify-center text-lg transition-all duration-150 group-hover:scale-110 shadow-sm hover:shadow-amber-200 hover:shadow-md"
                     >
                       ⭐
                     </button>
+                    </Tip>
                   )}
                 </div>
               );

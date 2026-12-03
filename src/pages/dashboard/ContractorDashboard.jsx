@@ -4,7 +4,7 @@ import Swal from 'sweetalert2';
 import useAuthStore from '../../stores/authStore.js';
 import useUIStore from '../../stores/uiStore.js';
 import { logout } from '../../api/auth.js';
-import { getSites, findTradesForSite, updateSite, getApplications, getPaymentApprovalsCount, getGradableTrades, getSiteDepositSummary, getPendingDeposits, updateRateComment, deleteRateComment } from '../../api/contractor.js';
+import { getSites, getSite, findTradesForSite, updateSite, getApplications, getPaymentApprovalsCount, getGradableTrades, getSiteDepositSummary, getPendingDeposits, updateRateComment, deleteRateComment } from '../../api/contractor.js';
 import { TRADE_PROFESSIONALITIES } from '../../constants/trades.js';
 import useTradeRate from '../../hooks/useTradeRate.js';
 import ContractorInfoModal from '../../components/contractor/ContractorInfoModal.jsx';
@@ -15,6 +15,9 @@ import DepositSummaryModal from '../../components/contractor/DepositSummaryModal
 import TradeGradesListModal from '../../components/contractor/TradeGradesListModal.jsx';
 import RateCommentModal from '../../components/shared/RateCommentModal.jsx';
 import SiteMessagesModal from '../../components/contractor/SiteMessagesModal.jsx';
+import DirectChatsBox from '../../components/contractor/DirectChatsBox.jsx';
+import useLiveStore from '../../stores/liveStore.js';
+import Tip, { InfoTip } from '../../components/shared/Tip.jsx';
 
 const content = {
   en: {
@@ -40,6 +43,13 @@ const content = {
       radius:      { title: 'Search Radius', desc: 'Maximum distance from your projects' },
       rateCommentTitle: 'Edit rate comments',
       rateCommentAdd:   'Add rate comments',
+      tips: {
+        radius:  'Only trade pros within this distance of the project are shown.',
+        mi:      'Show distances in miles.',
+        km:      'Show distances in kilometres.',
+        rate:    'Hides trade pros who charge more per hour than this; drag fully right for any rate.',
+        rating:  'Hides trade pros rated below this many stars; 0 shows everyone.',
+      },
     },
     results: {
       title:      (trade, site) => `${trade} professionals near project "${site}"`,
@@ -53,6 +63,40 @@ const content = {
       scheduled:   'Scheduled',
       openCal:     'Schedule',
       close:       'Close Results',
+    },
+    tips: {
+      nav: {
+        info:     'Edit your company details and contact information.',
+        addSite:  'Opens a form to create a new project and list the trades it needs.',
+        allSites: 'Shows all your projects and the trade search tools.',
+        receipts: 'See receipts for the deposits and payments you made.',
+      },
+      menu:         'Opens the menu with all dashboard sections.',
+      payments:     'Review and approve the hours trade pros worked; the number shows how many are waiting.',
+      grade:        'Rate trade pros who finished work on your projects; the number shows how many are waiting.',
+      applications: 'See trade pros who applied, asked to reschedule or offered workers; the number shows pending ones.',
+      logOut:       'Signs you out of TradeLink on this device.',
+      search:       'Finds pros of this trade near the project that needs it, using the filters below.',
+      approveDeposit: 'Opens the deposit summary so you can place the refundable hold and let work start.',
+      addSite:      'Opens a form to create a new project.',
+      editProject:  'Change the project details or its trades, or delete the project.',
+      messages:     'See every booking, deposit and payment message for this project.',
+      workPlan:     'Open the day-by-day plan for the trade pros booked on this project.',
+      photo:        'Upload or replace the photo shown on this project card.',
+      chipHeld:     'The deposit for this trade is held; nothing more to do here.',
+      chipFull:     'All workers are booked; click to review and place the refundable deposit.',
+      chipSelected: 'Selected; click Find to search, or click again to unselect.',
+      chipPick:     'Select this trade, then click Find to search for pros.',
+      rateComment:  'Add or edit a note explaining the pay you offer for this trade.',
+      find:         'Searches for pros of the selected trade within the chosen distance of this project.',
+      addHours:     'Opens the project so you can add the job hours for this trade.',
+    },
+    needsHours: {
+      title: (n) => `${n} booking${n !== 1 ? 's' : ''} can't get a deposit — job hours are missing`,
+      text:  'The deposit is workers × hourly rate × job hours. These trades have no hours, so no deposit could be calculated and the trade professional can\'t start work. Add the hours and the deposit will appear here.',
+      row:   (tradeName, proName) => `${tradeName} · ${proName}`,
+      btn:   '⏱ Add hours',
+      failed: 'Could not open the project. Please try again.',
     },
   },
   es: {
@@ -78,6 +122,13 @@ const content = {
       radius:      { title: 'Radio de Búsqueda', desc: 'Distancia máxima desde tus proyectos' },
       rateCommentTitle: 'Editar comentarios de tarifa',
       rateCommentAdd:   'Agregar comentarios de tarifa',
+      tips: {
+        radius:  'Solo se muestran profesionales a esta distancia o menos del proyecto.',
+        mi:      'Mostrar distancias en millas.',
+        km:      'Mostrar distancias en kilómetros.',
+        rate:    'Oculta a los profesionales que cobran más por hora; desliza al máximo para cualquier tarifa.',
+        rating:  'Oculta a los profesionales con menos estrellas que esto; 0 muestra a todos.',
+      },
     },
     results: {
       title:      (trade, site) => `Profesionales de ${trade} cerca del proyecto "${site}"`,
@@ -91,6 +142,40 @@ const content = {
       scheduled:   'Programado',
       openCal:     'Agendar',
       close:       'Cerrar Resultados',
+    },
+    tips: {
+      nav: {
+        info:     'Edita los datos de tu empresa y de contacto.',
+        addSite:  'Abre un formulario para crear un proyecto nuevo e indicar los oficios que necesita.',
+        allSites: 'Muestra todos tus proyectos y las herramientas de búsqueda de oficios.',
+        receipts: 'Mira los recibos de los depósitos y pagos que hiciste.',
+      },
+      menu:         'Abre el menú con todas las secciones del panel.',
+      payments:     'Revisa y aprueba las horas trabajadas por los profesionales; el número indica cuántas esperan.',
+      grade:        'Califica a los profesionales que terminaron trabajos en tus proyectos; el número indica cuántos esperan.',
+      applications: 'Mira a los profesionales que se postularon, pidieron reprogramar u ofrecieron trabajadores; el número indica los pendientes.',
+      logOut:       'Cierra tu sesión de TradeLink en este dispositivo.',
+      search:       'Busca profesionales de este oficio cerca del proyecto que lo necesita, con los filtros de abajo.',
+      approveDeposit: 'Abre el resumen del depósito para hacer la retención reembolsable y que empiece el trabajo.',
+      addSite:      'Abre un formulario para crear un proyecto nuevo.',
+      editProject:  'Cambia los datos del proyecto o sus oficios, o elimina el proyecto.',
+      messages:     'Mira todos los mensajes de reservas, depósitos y pagos de este proyecto.',
+      workPlan:     'Abre el plan diario de los profesionales reservados en este proyecto.',
+      photo:        'Sube o cambia la foto que aparece en la tarjeta del proyecto.',
+      chipHeld:     'El depósito de este oficio está retenido; no hay nada más que hacer aquí.',
+      chipFull:     'Todos los trabajadores están reservados; haz clic para revisar y hacer el depósito reembolsable.',
+      chipSelected: 'Seleccionado; haz clic en Buscar, o vuelve a hacer clic para quitarlo.',
+      chipPick:     'Selecciona este oficio y luego haz clic en Buscar para encontrar profesionales.',
+      rateComment:  'Agrega o edita una nota que explique el pago que ofreces por este oficio.',
+      find:         'Busca profesionales del oficio seleccionado dentro de la distancia elegida de este proyecto.',
+      addHours:     'Abre el proyecto para que agregues las horas del trabajo de este oficio.',
+    },
+    needsHours: {
+      title: (n) => `${n} reserva${n !== 1 ? 's' : ''} sin depósito — faltan las horas del trabajo`,
+      text:  'El depósito es trabajadores × tarifa por hora × horas del trabajo. Estos oficios no tienen horas, así que no se pudo calcular el depósito y el profesional no puede empezar a trabajar. Agrega las horas y el depósito aparecerá aquí.',
+      row:   (tradeName, proName) => `${tradeName} · ${proName}`,
+      btn:   '⏱ Agregar horas',
+      failed: 'No se pudo abrir el proyecto. Inténtalo de nuevo.',
     },
   },
 };
@@ -189,7 +274,7 @@ function fmtDate(dateKey) {
 }
 
 // ── Site card with per-site trade picker ─────────────────────────────────────
-function SiteCard({ site, t, displayDist, selectedTrade, onSelectTrade, onFind, onManageTrades, onUpdatePhoto, onWorkPlan, onEditRateComment, onSiteMessages, searchState }) {
+function SiteCard({ site, t, displayDist, selectedTrade, onSelectTrade, onFind, onManageTrades, onUpdatePhoto, onWorkPlan, onEditRateComment, onSiteMessages, onOpenDeposit, searchState }) {
   const statusLabel   = t.status[site.status] ?? site.status;
   const isSearching   = searchState?.loading;
   const hasNoTrades   = !site.tradesNeeded?.length;
@@ -211,44 +296,52 @@ function SiteCard({ site, t, displayDist, selectedTrade, onSelectTrade, onFind, 
             </div>
           )}
         {/* Manage trades button — top-right corner */}
-        <button
-          type="button"
-          onClick={() => onManageTrades(site)}
-          title="Edit project"
-          className="absolute top-2 right-2 flex items-center gap-1 bg-white/90 hover:bg-white border border-slate-200 text-slate-600 hover:text-amber-600 text-xs font-semibold px-2.5 py-1 rounded-xl shadow-sm transition-all active:scale-95"
-        >
-          ✏️ Edit project
-        </button>
-        {/* Messages status — sits directly under the Trades button. Read-only
-            audit trail of everything that happened on this project. */}
-        <button
-          type="button"
-          onClick={() => onSiteMessages(site)}
-          title="Messages status for this project"
-          className="absolute top-11 right-2 flex items-center gap-1 bg-white/90 hover:bg-white border border-slate-200 text-slate-600 hover:text-orange-600 text-xs font-semibold px-2.5 py-1 rounded-xl shadow-sm transition-all active:scale-95"
-        >
-          📬 Messages
-        </button>
-        {/* Work Plan button — top-left corner, shown when at least one trade is assigned */}
-        {hasAssigned && (
+        <Tip text={t.tips.editProject} side="bottom" className="!absolute top-2 right-2 z-10">
           <button
             type="button"
-            onClick={() => onWorkPlan(site._id)}
-            title="Work Plan"
-            className="absolute top-2 left-2 flex items-center gap-1 bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-semibold px-2.5 py-1 rounded-xl shadow-sm transition-all active:scale-95"
+            onClick={() => onManageTrades(site)}
+            aria-label="Edit project"
+            className="flex items-center gap-1 bg-white/90 hover:bg-white border border-slate-200 text-slate-600 hover:text-amber-600 text-xs font-semibold px-2.5 py-1 rounded-xl shadow-sm transition-all active:scale-95"
           >
-            📋 Work Plan
+            ✏️ Edit project
           </button>
+        </Tip>
+        {/* Messages status — sits directly under the Trades button. Read-only
+            audit trail of everything that happened on this project. */}
+        <Tip text={t.tips.messages} side="bottom" className="!absolute top-11 right-2">
+          <button
+            type="button"
+            onClick={() => onSiteMessages(site)}
+            aria-label="Messages status for this project"
+            className="flex items-center gap-1 bg-white/90 hover:bg-white border border-slate-200 text-slate-600 hover:text-orange-600 text-xs font-semibold px-2.5 py-1 rounded-xl shadow-sm transition-all active:scale-95"
+          >
+            📬 Messages
+          </button>
+        </Tip>
+        {/* Work Plan button — top-left corner, shown when at least one trade is assigned */}
+        {hasAssigned && (
+          <Tip text={t.tips.workPlan} side="bottom" className="!absolute top-2 left-2 z-10">
+            <button
+              type="button"
+              onClick={() => onWorkPlan(site._id)}
+              aria-label="Work Plan"
+              className="flex items-center gap-1 bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-semibold px-2.5 py-1 rounded-xl shadow-sm transition-all active:scale-95"
+            >
+              📋 Work Plan
+            </button>
+          </Tip>
         )}
         {/* Update photo button — bottom-left corner */}
-        <button
-          type="button"
-          onClick={() => onUpdatePhoto(site)}
-          title="Update Photo"
-          className="absolute bottom-2 left-2 flex items-center gap-1 bg-white/90 hover:bg-white border border-slate-200 text-slate-600 hover:text-sky-600 text-xs font-semibold px-2.5 py-1 rounded-xl shadow-sm transition-all active:scale-95"
-        >
-          📷 Photo
-        </button>
+        <Tip text={t.tips.photo} className="!absolute bottom-2 left-2">
+          <button
+            type="button"
+            onClick={() => onUpdatePhoto(site)}
+            aria-label="Update Photo"
+            className="flex items-center gap-1 bg-white/90 hover:bg-white border border-slate-200 text-slate-600 hover:text-sky-600 text-xs font-semibold px-2.5 py-1 rounded-xl shadow-sm transition-all active:scale-95"
+          >
+            📷 Photo
+          </button>
+        </Tip>
         {/* No-trades badge */}
         {hasNoTrades && (
           <div className="absolute top-2 left-2 flex items-center gap-1 bg-red-500 text-white text-xs font-bold px-2.5 py-1 rounded-xl shadow">
@@ -307,6 +400,7 @@ function SiteCard({ site, t, displayDist, selectedTrade, onSelectTrade, onFind, 
                   // is invalid HTML (nested interactive content) and did not
                   // reliably fire its click handler.
                   <div key={tr.name} className="relative">
+                  <Tip text={isDepositHeld ? t.tips.chipHeld : isFull ? t.tips.chipFull : isSelected ? t.tips.chipSelected : t.tips.chipPick}>
                   <button
                     type="button"
                     onClick={() => {
@@ -316,7 +410,7 @@ function SiteCard({ site, t, displayDist, selectedTrade, onSelectTrade, onFind, 
                         getSiteDepositSummary(site._id)
                           .then((summary) => {
                             console.log('[deposit-click] summary:', summary);
-                            if (summary.total > 0) setDepositData({ siteId: site._id, ...summary });
+                            if (summary.total > 0) onOpenDeposit?.({ siteId: site._id, ...summary });
                           })
                           .catch((err) => console.error('[deposit-click] error:', err));
                       } else {
@@ -395,23 +489,26 @@ function SiteCard({ site, t, displayDist, selectedTrade, onSelectTrade, onFind, 
                         )}
                       </span>
                   </button>
+                  </Tip>
 
                   {/* Rate comments — corner badge, so the chip stays compact. Always
                       shown so the contractor can add / edit / delete at any time;
                       faded when there is no comment yet. */}
+                  <Tip text={t.tips.rateComment} className="!absolute -top-2 -right-2 z-10">
                   <button
                     type="button"
-                    title={tr.rateComment?.trim()
+                    aria-label={tr.rateComment?.trim()
                       ? (t.findTrade?.rateCommentTitle ?? 'Edit rate comments')
                       : (t.findTrade?.rateCommentAdd ?? 'Add rate comments')}
                     aria-label={`Rate comments for ${tr.name}`}
                     onClick={(e) => { e.stopPropagation(); onEditRateComment?.(site, tr); }}
-                    className={`absolute -top-2 -right-2 w-6 h-6 rounded-full bg-white border-2 text-[11px] leading-none flex items-center justify-center shadow-sm hover:bg-amber-100 hover:scale-110 transition active:scale-95 z-10 ${
+                    className={`w-6 h-6 rounded-full bg-white border-2 text-[11px] leading-none flex items-center justify-center shadow-sm hover:bg-amber-100 hover:scale-110 transition active:scale-95 z-10 ${
                       tr.rateComment?.trim() ? 'border-amber-400' : 'border-slate-200 opacity-50 hover:opacity-100'
                     }`}
                   >
                     💬
                   </button>
+                  </Tip>
                   </div>
                 );
               })}
@@ -433,6 +530,7 @@ function SiteCard({ site, t, displayDist, selectedTrade, onSelectTrade, onFind, 
           </div>
 
           {selectedTrade && (
+            <Tip text={t.tips.find}>
             <button
               onClick={() => onFind(site, selectedTrade)}
               disabled={isSearching}
@@ -444,6 +542,7 @@ function SiteCard({ site, t, displayDist, selectedTrade, onSelectTrade, onFind, 
               {t.findTrade.findBtn}
               <span className="font-normal opacity-80 hidden sm:inline">{t.findTrade.within} {displayDist}</span>
             </button>
+            </Tip>
           )}
         </div>
       </div>
@@ -520,6 +619,7 @@ function TradeSearchBar({ tradeTypes, tradeFilter, setTradeFilter, onSearch, lan
         </div>
 
         {/* Search button */}
+        <Tip text={(content[lang] ?? content.en).tips.search}>
         <button
           onClick={() => onSearch(tradeFilter || input.trim())}
           disabled={!input.trim()}
@@ -527,6 +627,7 @@ function TradeSearchBar({ tradeTypes, tradeFilter, setTradeFilter, onSearch, lan
         >
           🔍 Search for Trade
         </button>
+        </Tip>
       </div>
 
       {typicalRate && (
@@ -555,19 +656,21 @@ function DistancePanel({ unit, setUnit, distance, setDistance, maxRate, setMaxRa
       <div>
         <div className="flex items-center justify-between mb-3">
           <div>
-            <h3 className="text-sm font-bold text-slate-700">{t.radius.title}</h3>
+            <h3 className="text-sm font-bold text-slate-700">{t.radius.title}<InfoTip text={t.tips?.radius} /></h3>
             <p className="text-xs text-slate-400 mt-0.5">{t.radius.desc}</p>
           </div>
           <div className="flex items-center gap-3">
             <span className="text-2xl font-extrabold text-orange-500">{displayDist}</span>
             <div className="flex items-center bg-slate-100 rounded-xl p-0.5">
               {['mi', 'km'].map((u) => (
-                <button key={u} onClick={() => setUnit(u)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-150 ${
-                    unit === u ? 'bg-white text-orange-500 shadow-sm' : 'text-slate-400 hover:text-slate-600'
-                  }`}>
-                  {u}
-                </button>
+                <Tip key={u} text={t.tips?.[u]}>
+                  <button onClick={() => setUnit(u)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-150 ${
+                      unit === u ? 'bg-white text-orange-500 shadow-sm' : 'text-slate-400 hover:text-slate-600'
+                    }`}>
+                    {u}
+                  </button>
+                </Tip>
               ))}
             </div>
           </div>
@@ -589,7 +692,7 @@ function DistancePanel({ unit, setUnit, distance, setDistance, maxRate, setMaxRa
       <div>
         <div className="flex items-center justify-between mb-3">
           <div>
-            <h3 className="text-sm font-bold text-slate-700">💰 Trade Rate</h3>
+            <h3 className="text-sm font-bold text-slate-700">💰 Trade Rate<InfoTip text={t.tips?.rate} /></h3>
             <p className="text-xs text-slate-400 mt-0.5">Maximum hourly rate to show</p>
           </div>
           <span className={`text-lg font-extrabold ${rateActive ? 'text-emerald-500' : 'text-slate-400'}`}>
@@ -613,7 +716,7 @@ function DistancePanel({ unit, setUnit, distance, setDistance, maxRate, setMaxRa
       <div>
         <div className="flex items-center justify-between mb-3">
           <div>
-            <h3 className="text-sm font-bold text-slate-700">⭐ Trade Rating</h3>
+            <h3 className="text-sm font-bold text-slate-700">⭐ Trade Rating<InfoTip text={t.tips?.rating} /></h3>
             <p className="text-xs text-slate-400 mt-0.5">Minimum grade to show</p>
           </div>
           <span className={`text-lg font-extrabold ${minRating > 0 ? 'text-amber-500' : 'text-slate-400'}`}>
@@ -670,6 +773,7 @@ export default function ContractorDashboard() {
   const [applicationsCount,    setApplicationsCount]    = useState(0);
   const [depositData,          setDepositData]          = useState(null); // { siteId, siteName, rows, total }
   const [pendingDeposits,      setPendingDeposits]      = useState([]);   // approved-but-unpaid deposits (stuck flow)
+  const [needsHours,           setNeedsHours]           = useState([]);   // approved bookings with no deposit amount: the trade has no job hours
   const [pendingPayments,      setPendingPayments]      = useState(0);
   const [gradableTrades,       setGradableTrades]       = useState(null); // null = modal closed
   const [gradableTradesCount,  setGradableTradesCount]  = useState(0);    // for badge
@@ -699,8 +803,17 @@ export default function ContractorDashboard() {
 
   const refreshPendingDeposits = () =>
     getPendingDeposits()
-      .then((pending) => setPendingDeposits(pending))
+      .then(({ pending, needsHours }) => { setPendingDeposits(pending); setNeedsHours(needsHours); })
       .catch(() => {});
+
+  // "Add hours" on a booking stuck without a deposit → open that project's editor
+  const openProjectForHours = (siteId) => {
+    const loaded = sites.find((s) => String(s._id) === String(siteId));
+    if (loaded) return setManageSite(loaded);
+    getSite(siteId)
+      .then((site) => setManageSite(site))
+      .catch(() => Swal.fire({ icon: 'error', text: t.needsHours.failed, customClass: { popup: 'rounded-3xl' } }));
+  };
 
   const checkAndShowDeposit = (normalized) => {
     console.log('[deposit-check] checking', normalized.length, 'sites for fully-booked trades');
@@ -742,6 +855,18 @@ export default function ContractorDashboard() {
       setSites(normalized);
       checkAndShowDeposit(normalized);
     }).catch(console.error);
+
+  const liveVersion = useLiveStore((s) => s.messagesVersion);   // bumps on every message change
+
+  // A booking / deposit / payment message changed → refresh badges, the
+  // "place your deposit" alerts and the project cards right away
+  useEffect(() => {
+    if (!liveVersion) return;
+    refreshApplicationCount();
+    refreshPaymentCount();
+    refreshPendingDeposits();
+    refreshSites();
+  }, [liveVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSelectTrade = (siteId, trade) => {
     setSelection(trade ? { siteId, trade } : null);
@@ -812,6 +937,9 @@ export default function ContractorDashboard() {
 
   const handleTradesUpdated = (updatedSite) => {
     setSites((prev) => prev.map((s) => s._id === updatedSite._id ? updatedSite : s));
+    // Hours may just have been added to a trade → a stuck booking can now be
+    // priced, so re-check which deposits are waiting.
+    refreshPendingDeposits();
   };
 
   const handleSearchForTrade = (query) => {
@@ -883,14 +1011,16 @@ export default function ContractorDashboard() {
           {(pendingPayments > 0 || applicationsCount > 0 || gradableTradesCount > 0) && (
             <span className="w-2 h-2 rounded-full bg-amber-400" />
           )}
-          <button
-            onClick={() => setSidebarOpen(true)}
-            className="flex items-center justify-center w-9 h-9 rounded-xl bg-amber-50 text-amber-700 active:bg-amber-100 transition"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-          </button>
+          <Tip text={t.tips.menu} side="bottom">
+            <button
+              onClick={() => setSidebarOpen(true)}
+              className="flex items-center justify-center w-9 h-9 rounded-xl bg-amber-50 text-amber-700 active:bg-amber-100 transition"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </button>
+          </Tip>
         </div>
       </div>
 
@@ -924,18 +1054,21 @@ export default function ContractorDashboard() {
             {NAV_ITEMS.map((item) => {
               const isActive = !item.modal && activeView === item.id;
               return (
-                <button key={item.id} onClick={() => { handleNavClick(item); setSidebarOpen(false); }}
-                  className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all text-left w-full ${
-                    isActive ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-800'
-                  }`}>
-                  <span className="text-base">{item.icon}</span>
-                  <span>{item.label}</span>
-                </button>
+                <Tip key={item.id} text={t.tips.nav[item.id]} side="bottom" block>
+                  <button onClick={() => { handleNavClick(item); setSidebarOpen(false); }}
+                    className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all text-left w-full ${
+                      isActive ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-800'
+                    }`}>
+                    <span className="text-base">{item.icon}</span>
+                    <span>{item.label}</span>
+                  </button>
+                </Tip>
               );
             })}
 
             <div className="my-2 border-t border-slate-100" />
 
+            <Tip text={t.tips.payments} side="bottom" block>
             <button onClick={() => { navigate('/dashboard/contractor/payment-approvals'); setSidebarOpen(false); }}
               className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-all text-left w-full">
               <span className="text-base">💵</span>
@@ -944,7 +1077,9 @@ export default function ContractorDashboard() {
                 <span className="ml-auto text-xs font-extrabold text-emerald-500">{pendingPayments}</span>
               )}
             </button>
+            </Tip>
 
+            <Tip text={t.tips.grade} side="bottom" block>
             <button onClick={() => { handleOpenGradeModal(); setSidebarOpen(false); }}
               disabled={gradeLoading}
               className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-all text-left w-full disabled:opacity-60">
@@ -954,7 +1089,9 @@ export default function ContractorDashboard() {
                 <span className="ml-auto text-xs font-extrabold text-amber-500">{gradableTradesCount}</span>
               )}
             </button>
+            </Tip>
 
+            <Tip text={t.tips.applications} block>
             <button onClick={() => { setSidebarOpen(false); navigate('/dashboard/contractor/applications'); }}
               className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-all text-left w-full">
               <span className="text-base">📋</span>
@@ -963,14 +1100,17 @@ export default function ContractorDashboard() {
                 <span className="ml-auto text-xs font-extrabold text-orange-500">{applicationsCount}</span>
               )}
             </button>
+            </Tip>
           </nav>
 
           {/* Logout */}
           <div className="px-3 pb-5 pt-2 border-t border-slate-100">
-            <button onClick={() => { logout(); navigate('/'); }}
-              className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-red-500 hover:bg-red-50 transition-all">
-              🚪 <span>{t.logOut}</span>
-            </button>
+            <Tip text={t.tips.logOut} block>
+              <button onClick={() => { logout(); navigate('/'); }}
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-red-500 hover:bg-red-50 transition-all">
+                🚪 <span>{t.logOut}</span>
+              </button>
+            </Tip>
           </div>
         </div>
       </div>
@@ -990,13 +1130,15 @@ export default function ContractorDashboard() {
             {NAV_ITEMS.map((item) => {
               const isActive = !item.modal && activeView === item.id;
               return (
-                <button key={item.id} onClick={() => handleNavClick(item)}
-                  className={`flex items-center gap-1.5 px-2.5 sm:px-4 py-3 sm:py-4 text-xs sm:text-sm font-semibold border-b-2 transition-all duration-150 flex-shrink-0 ${
-                    isActive ? 'border-amber-400 text-amber-600' : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-200'
-                  }`}>
-                  <span>{item.icon}</span>
-                  <span className="hidden sm:inline">{item.label}</span>
-                </button>
+                <Tip key={item.id} text={t.tips.nav[item.id]} side="bottom" className="flex-shrink-0">
+                  <button onClick={() => handleNavClick(item)}
+                    className={`flex items-center gap-1.5 px-2.5 sm:px-4 py-3 sm:py-4 text-xs sm:text-sm font-semibold border-b-2 transition-all duration-150 flex-shrink-0 ${
+                      isActive ? 'border-amber-400 text-amber-600' : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-200'
+                    }`}>
+                    <span>{item.icon}</span>
+                    <span className="hidden sm:inline">{item.label}</span>
+                  </button>
+                </Tip>
               );
             })}
           </div>
@@ -1004,10 +1146,11 @@ export default function ContractorDashboard() {
           <div className="flex items-center gap-2 pl-2 sm:pl-4 border-l border-slate-100 flex-shrink-0">
 
             {/* 💲 Payment approvals icon */}
+            <Tip text={t.tips.payments} side="bottom">
             <button
               onClick={() => navigate('/dashboard/contractor/payment-approvals')}
               className="relative flex items-center justify-center w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 transition active:scale-95"
-              title="Payment Approvals"
+              aria-label="Payment Approvals"
             >
               <span className="text-xl leading-none select-none">💵</span>
               {pendingPayments > 0 && (
@@ -1016,15 +1159,17 @@ export default function ContractorDashboard() {
                 </span>
               )}
             </button>
+            </Tip>
 
             {/* ⭐ Grade your trades icon */}
+            <Tip text={t.tips.grade} side="bottom">
             <button
               onClick={() => {
                 if (gradableTrades !== null) return; // modal already visible
                 handleOpenGradeModal();
               }}
               disabled={gradeLoading}
-              title="Grade your trades"
+              aria-label="Grade your trades"
               className="relative flex items-center justify-center w-9 h-9 rounded-xl bg-amber-50 hover:bg-amber-100 transition active:scale-95 disabled:opacity-60 disabled:cursor-wait"
             >
               {gradeLoading ? (
@@ -1038,11 +1183,13 @@ export default function ContractorDashboard() {
                 </span>
               )}
             </button>
+            </Tip>
 
+            <Tip text={t.tips.applications} side="bottom">
             <button
               onClick={() => navigate('/dashboard/contractor/applications')}
               className="flex items-center gap-1.5 rounded-xl hover:bg-amber-50 px-1.5 sm:px-2 py-1 transition group"
-              title="Job Applications"
+              aria-label="Job Applications"
             >
               <div className="relative">
                 <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-amber-100 to-sky-100 flex items-center justify-center text-sm sm:text-base">🏗️</div>
@@ -1060,15 +1207,47 @@ export default function ContractorDashboard() {
                 }
               </div>
             </button>
-            <button onClick={() => { logout(); navigate('/'); }}
-              className="flex items-center gap-1 text-xs font-semibold text-red-500 hover:text-red-600 hover:bg-red-50 px-2 sm:px-3 py-2 rounded-xl transition">
-              🚪<span className="hidden sm:inline"> {t.logOut}</span>
-            </button>
+            </Tip>
+            <Tip text={t.tips.logOut} side="bottom">
+              <button onClick={() => { logout(); navigate('/'); }}
+                className="flex items-center gap-1 text-xs font-semibold text-red-500 hover:text-red-600 hover:bg-red-50 px-2 sm:px-3 py-2 rounded-xl transition">
+                🚪<span className="hidden sm:inline"> {t.logOut}</span>
+              </button>
+            </Tip>
           </div>
         </div>
       </nav>
 
       <main className="max-w-6xl mx-auto px-3 sm:px-6 py-6 sm:py-10">
+
+        {/* Missing-hours banner — approved bookings whose deposit can't be calculated
+            because the project's trade has no job hours (saved before hours were mandatory) */}
+        {needsHours.length > 0 && (
+          <div role="alert" className="mb-6 bg-red-50 border border-red-200 rounded-2xl px-4 sm:px-5 py-4 space-y-3">
+            <p className="text-sm font-bold text-red-700 flex items-center gap-2">
+              ⚠️ {t.needsHours.title(needsHours.length)}
+            </p>
+            <p className="text-xs text-red-600 -mt-2">{t.needsHours.text}</p>
+            <div className="space-y-2">
+              {needsHours.map((item) => (
+                <div key={item.messageId} className="flex items-center justify-between gap-3 bg-white border border-red-100 rounded-xl px-4 py-2.5">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-700 truncate">{item.siteName}</p>
+                    <p className="text-xs text-slate-400 truncate">{t.needsHours.row(item.tradeName, item.tradeProName)}</p>
+                  </div>
+                  <Tip text={t.tips.addHours} className="flex-shrink-0">
+                  <button
+                    onClick={() => openProjectForHours(item.siteId)}
+                    className="flex-shrink-0 text-xs font-bold px-3 py-1.5 rounded-xl bg-red-500 hover:bg-red-400 text-white shadow-sm shadow-red-200 transition active:scale-95"
+                  >
+                    {t.needsHours.btn}
+                  </button>
+                  </Tip>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Stuck-deposit banner — approved jobs where the Stripe deposit was never completed */}
         {pendingDeposits.length > 0 && (
@@ -1088,6 +1267,7 @@ export default function ContractorDashboard() {
                       {group.rows.map((r) => r.tradeProName).join(', ')} · ${group.total.toFixed(2)} deposit
                     </p>
                   </div>
+                  <Tip text={t.tips.approveDeposit} className="flex-shrink-0">
                   <button
                     onClick={() => setDepositData({
                       siteId:    group.siteId,
@@ -1100,6 +1280,7 @@ export default function ContractorDashboard() {
                   >
                     ✓ Approve
                   </button>
+                  </Tip>
                 </div>
               ))}
             </div>
@@ -1117,10 +1298,12 @@ export default function ContractorDashboard() {
                 <div className="text-6xl mb-4">🏗️</div>
                 <h3 className="text-lg font-bold text-slate-700 mb-2">{t.allSites.empty.title}</h3>
                 <p className="text-slate-400 text-sm mb-6">{t.allSites.empty.desc}</p>
-                <button onClick={() => setOpenModal('addSite')}
-                  className="bg-gradient-to-r from-amber-500 to-sky-400 text-white text-sm font-semibold px-6 py-3 rounded-2xl shadow shadow-amber-200 transition hover:from-amber-400">
-                  ➕ {t.allSites.empty.btn}
-                </button>
+                <Tip text={t.tips.addSite}>
+                  <button onClick={() => setOpenModal('addSite')}
+                    className="bg-gradient-to-r from-amber-500 to-sky-400 text-white text-sm font-semibold px-6 py-3 rounded-2xl shadow shadow-amber-200 transition hover:from-amber-400">
+                    ➕ {t.allSites.empty.btn}
+                  </button>
+                </Tip>
               </div>
             ) : (
               <>
@@ -1150,6 +1333,9 @@ export default function ContractorDashboard() {
                   />
                 </div>
 
+                {/* ── Direct chats: trade pros booked via the Quick Search (no project) ── */}
+                <DirectChatsBox />
+
                 {/* ── Section 2: Search by Project ─────────────────────────── */}
                 <div className="mb-4">
                   <h2 className="text-lg sm:text-xl font-extrabold text-slate-800">🏗️ Search for Trade by Project</h2>
@@ -1162,10 +1348,12 @@ export default function ContractorDashboard() {
                     <h3 className="text-base sm:text-lg font-bold text-slate-700">{t.allSites.title}</h3>
                     <p className="text-slate-400 text-xs mt-0.5">{t.allSites.subtitle(sites.length)}</p>
                   </div>
-                  <button onClick={() => setOpenModal('addSite')}
-                    className="flex-shrink-0 flex items-center gap-1.5 bg-gradient-to-r from-amber-500 to-sky-400 hover:from-amber-400 text-white text-xs sm:text-sm font-semibold px-3 sm:px-5 py-2 sm:py-2.5 rounded-2xl shadow shadow-amber-200 transition-all active:scale-[0.99]">
-                    ➕ <span className="hidden xs:inline sm:inline">{t.allSites.addBtn}</span><span className="sm:hidden">Add</span>
-                  </button>
+                  <Tip text={t.tips.addSite} className="flex-shrink-0">
+                    <button onClick={() => setOpenModal('addSite')}
+                      className="flex-shrink-0 flex items-center gap-1.5 bg-gradient-to-r from-amber-500 to-sky-400 hover:from-amber-400 text-white text-xs sm:text-sm font-semibold px-3 sm:px-5 py-2 sm:py-2.5 rounded-2xl shadow shadow-amber-200 transition-all active:scale-[0.99]">
+                      ➕ <span className="hidden xs:inline sm:inline">{t.allSites.addBtn}</span><span className="sm:hidden">Add</span>
+                    </button>
+                  </Tip>
                 </div>
 
                 {/* ── Project grid ─────────────────────────────────────────── */}
@@ -1189,6 +1377,7 @@ export default function ContractorDashboard() {
                         onWorkPlan={(siteId) => navigate(`/dashboard/contractor/work-plan/${siteId}`)}
                         onEditRateComment={(s, tr) => setRateCommentEdit({ siteId: s._id, tradeName: tr.name, text: tr.rateComment ?? '' })}
                         onSiteMessages={setMessagesSite}
+                        onOpenDeposit={setDepositData}
                         searchState={findingFor?.siteId === site._id ? { loading: true } : null}
                       />
                     );

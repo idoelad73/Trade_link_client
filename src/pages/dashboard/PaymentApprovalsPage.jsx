@@ -5,6 +5,9 @@ import useUIStore from '../../stores/uiStore.js';
 import { getPaymentApprovals, updatePaymentApproval } from '../../api/contractor.js';
 import { toast } from '../../utils/toast.js';
 import StripePaymentModal from '../../components/contractor/StripePaymentModal.jsx';
+import useLiveStore from '../../stores/liveStore.js';
+import Intro from '../../components/shared/Intro.jsx';
+import Tip, { InfoTip } from '../../components/shared/Tip.jsx';
 
 // ── i18n ──────────────────────────────────────────────────────────────────────
 const content = {
@@ -29,6 +32,12 @@ const content = {
     confirmNo:     'Cancel',
     piError:       'Could not start payment. Please try again.',
     paySuccess:    'Payment completed successfully! 🎉',
+    intro:         'Hours your trade pros logged for finished work — check each one, then approve to pay them or reject it.',
+    backTip:       'Returns to your projects dashboard.',
+    tabsTip:       'Use the tabs below to show all work logs or only the ones waiting for your decision.',
+    approveTip:    'Asks you to confirm, then pays the pro from your deposit hold (plus any extra above it).',
+    rejectTip:     'Declines these hours right away; nothing is paid for this log.',
+    confirmIntro:  'Confirming releases this amount to the trade pro’s wallet.',
   },
   es: {
     back:       '← Volver a Proyectos',
@@ -50,6 +59,12 @@ const content = {
     confirmNo:     'Cancelar',
     piError:       'No se pudo iniciar el pago. Inténtalo de nuevo.',
     paySuccess:    '¡Pago completado con éxito! 🎉',
+    intro:         'Horas que tus profesionales registraron por trabajo terminado: revisa cada una y apruébala para pagarles o recházala.',
+    backTip:       'Vuelve al panel de tus proyectos.',
+    tabsTip:       'Usa las pestañas de abajo para ver todos los registros o solo los que esperan tu decisión.',
+    approveTip:    'Te pide confirmar y luego paga al profesional desde tu depósito retenido (más cualquier extra).',
+    rejectTip:     'Rechaza estas horas de inmediato; no se paga nada por este registro.',
+    confirmIntro:  'Al confirmar, este monto se libera a la billetera del profesional.',
   },
 };
 
@@ -152,6 +167,7 @@ function OrderRow({ order, t, onApprove, onReject, approving }) {
 
         {canAct ? (
           <>
+            <Tip text={t.approveTip}>
             <button
               onClick={() => onApprove(order)}
               disabled={loading || approving}
@@ -162,6 +178,8 @@ function OrderRow({ order, t, onApprove, onReject, approving }) {
                 : '✅'}
               {t.btn.approve}
             </button>
+            </Tip>
+            <Tip text={t.rejectTip}>
             <button
               onClick={handleReject}
               disabled={loading}
@@ -172,6 +190,7 @@ function OrderRow({ order, t, onApprove, onReject, approving }) {
                 : '❌'}
               {t.btn.reject}
             </button>
+            </Tip>
           </>
         ) : null}
       </div>
@@ -206,7 +225,8 @@ export default function PaymentApprovalsPage() {
     }
   };
 
-  useEffect(() => { load(); }, []);
+  const liveVersion = useLiveStore((s) => s.messagesVersion);   // bumps on every message change
+  useEffect(() => { load(); }, [liveVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Reject (no SweetAlert2 — quick action) ────────────────────────────────
   const handleReject = async (orderId) => {
@@ -239,6 +259,7 @@ export default function PaymentApprovalsPage() {
     const { isConfirmed } = await Swal.fire({
       title:              t.confirmTitle(pro?.fullName ?? ''),
       html: `
+        <p style="font-size:12px;color:#64748b;margin:0 0 6px;">${t.confirmIntro}</p>
         <p style="font-size:14px;color:#475569;margin-top:4px;">
           ${pro?.professionality ?? ''}
         </p>
@@ -325,12 +346,14 @@ export default function PaymentApprovalsPage() {
       {/* Sticky header */}
       <div className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-100 shadow-sm">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-4">
+          <Tip text={t.backTip} side="bottom" className="flex-shrink-0">
           <button
             onClick={() => navigate('/dashboard/contractor')}
             className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-emerald-600 bg-slate-100 hover:bg-emerald-50 px-3 py-1.5 rounded-xl transition flex-shrink-0"
           >
             {t.back}
           </button>
+          </Tip>
           <div className="flex-1 min-w-0">
             <h1 className="text-base sm:text-lg font-extrabold text-slate-800 leading-none flex items-center gap-2">
               <span className="text-emerald-500 text-xl">💲</span>
@@ -341,7 +364,8 @@ export default function PaymentApprovalsPage() {
                 </span>
               )}
             </h1>
-            {!loading && <p className="text-[11px] text-slate-400 mt-0.5">{t.subtitle(orders.length)}</p>}
+            {!loading && <p className="text-[11px] text-slate-400 mt-0.5">{t.subtitle(orders.length)}<InfoTip text={t.tabsTip} side="bottom" /></p>}
+            <Intro tone="emerald">{t.intro}</Intro>
           </div>
         </div>
 

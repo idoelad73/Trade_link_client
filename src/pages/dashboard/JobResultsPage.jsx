@@ -3,6 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import useUIStore from '../../stores/uiStore.js';
 import RateCommentModal from '../../components/shared/RateCommentModal.jsx';
 import { getJobDateInfo, appliedJobIds } from '../../utils/jobDates.js';
+import Intro from '../../components/shared/Intro.jsx';
+import Tip from '../../components/shared/Tip.jsx';
 
 const content = {
   en: {
@@ -21,6 +23,11 @@ const content = {
     applyError:    'Failed to send. Please try again.',
     workers:       (n) => `${n} worker${n !== 1 ? 's' : ''}`,
     rateComment:   'Rate comments from the contractor',
+    intro:         'Each card is an open job near you — press Apply for Job to see its full details and send your application.',
+    tipBack:       'Goes back to your schedule and search filters.',
+    tipReviews:    'See what other trade pros said about working for this contractor.',
+    tipRateComment:"Opens the contractor's full note about pay for this trade.",
+    tipApply:      'Opens the full job details, where you can send your application.',
   },
   es: {
     back:          '← Volver al Calendario',
@@ -38,6 +45,11 @@ const content = {
     applyError:    'Error al enviar. Inténtalo de nuevo.',
     workers:       (n) => `${n} trabajador${n !== 1 ? 'es' : ''}`,
     rateComment:   'Comentarios de tarifa del contratista',
+    intro:         'Cada tarjeta es un trabajo abierto cerca de ti — presiona Postularme para ver todos los detalles y enviar tu solicitud.',
+    tipBack:       'Vuelve a tu calendario y a los filtros de búsqueda.',
+    tipReviews:    'Mira lo que otros profesionales opinan de trabajar con este contratista.',
+    tipRateComment:'Abre la nota completa del contratista sobre el pago para este oficio.',
+    tipApply:      'Abre los detalles completos del trabajo, donde puedes enviar tu solicitud.',
   },
 };
 
@@ -65,12 +77,14 @@ export default function JobResultsPage() {
 
       {/* ── Top bar ──────────────────────────────────────────────── */}
       <div className="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-sky-100 shadow-sm px-4 sm:px-8 py-3 flex items-center gap-4">
+        <Tip text={t.tipBack} side="bottom">
         <button
           onClick={() => navigate('/dashboard/trade')}
           className="flex items-center gap-2 text-sky-600 hover:text-sky-500 font-semibold text-sm transition"
         >
           {t.back}
         </button>
+        </Tip>
         <div className="h-5 w-px bg-slate-200" />
         <div className="flex items-center gap-2">
           <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-sky-400 to-amber-400 flex items-center justify-center shadow">
@@ -92,6 +106,7 @@ export default function JobResultsPage() {
             <p className="text-xs font-bold text-slate-500 uppercase tracking-wide px-1">
               {t.title(results.length, jobTrade)}
             </p>
+            <Intro className="px-1 !mt-1">{t.intro}</Intro>
 
             {results.map((job) => {
               const distMi  = (job.distanceMeters / 1609.344).toFixed(1);
@@ -130,16 +145,18 @@ export default function JobResultsPage() {
                       <span className="text-xs font-semibold text-slate-500">🏗️ {job.contractorName}</span>
                     )}
                     {job.contractorId && job.contractorAvgGrade != null && (
+                      <Tip text={t.tipReviews}>
                       <button
                         type="button"
                         onClick={() => navigate(`/dashboard/trade/contractor-reviews/${job.contractorId}`)}
                         className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 hover:bg-amber-100 transition active:scale-95 focus:outline-none"
-                        title="View contractor reviews"
+                        aria-label="View contractor reviews"
                       >
                         <span className="text-amber-400 text-xs leading-none">★</span>
                         <span className="text-xs font-extrabold text-amber-700">{job.contractorAvgGrade.toFixed(1)}</span>
                         <span className="text-[10px] text-slate-400">({job.contractorGradeCount})</span>
                       </button>
+                      </Tip>
                     )}
                     {/* Workers badge — always show when workers_no is set */}
                     {te?.workers_no > 0 && (
@@ -184,6 +201,7 @@ export default function JobResultsPage() {
                   {/* Contractor's explanation of the rate — shown on the card;
                       tap to read it in full. Hidden when nothing was written. */}
                   {te?.rateComment?.trim() && (
+                    <Tip text={t.tipRateComment} block>
                     <button
                       type="button"
                       onClick={() => setRateCommentView({ tradeName: te.name ?? jobTrade, text: te.rateComment })}
@@ -192,6 +210,7 @@ export default function JobResultsPage() {
                       <p className="text-[10px] font-semibold text-amber-500 uppercase tracking-wide mb-0.5">💬 {t.rateComment}</p>
                       <p className="text-xs text-amber-800 line-clamp-2 whitespace-pre-wrap break-words">{te.rateComment}</p>
                     </button>
+                    </Tip>
                   )}
 
                   {/* Date info + Apply */}
@@ -213,6 +232,7 @@ export default function JobResultsPage() {
                       <p className="text-[11px] text-slate-400 font-medium text-center">{t.pickDateFirst}</p>
                     )}
 
+                    <Tip text={t.tipApply} block>
                     <button
                       onClick={() => openJob(job)}
                       disabled={alreadyApplied}
@@ -220,6 +240,7 @@ export default function JobResultsPage() {
                     >
                       {alreadyApplied ? t.applied : t.apply}
                     </button>
+                    </Tip>
                   </div>
                 </div>
               );

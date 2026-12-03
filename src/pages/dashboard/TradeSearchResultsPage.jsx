@@ -4,6 +4,8 @@ import useUIStore from '../../stores/uiStore.js';
 import { getWorkersLeft } from '../../api/contractor.js';
 import useTradeRate from '../../hooks/useTradeRate.js';
 import GradeBadge from '../../components/shared/GradeBadge.jsx';
+import Intro from '../../components/shared/Intro.jsx';
+import Tip from '../../components/shared/Tip.jsx';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function formatDistance(meters, unit) {
@@ -30,6 +32,10 @@ const content = {
     openCal:   'Schedule',
     typical:   'Typical',
     employment: { self_employed: 'Self-employed', subcontractor: 'Subcontractor' },
+    intro:      'Trade pros near your project, closest first — tap a card or Schedule to see their profile and request a date.',
+    backTip:    'Returns to your projects dashboard without booking anyone.',
+    profileTip: "Opens this pro's full profile with their details and reviews.",
+    calTip:     "Opens this pro's profile, where you can pick a date on their calendar.",
   },
   es: {
     back:      '← Volver a Proyectos',
@@ -42,6 +48,10 @@ const content = {
     openCal:   'Agendar',
     typical:   'Típica',
     employment: { self_employed: 'Independiente', subcontractor: 'Subcontratista' },
+    intro:      'Profesionales cerca de tu proyecto, del más cercano al más lejano: toca una tarjeta o Agendar para ver su perfil y pedir una fecha.',
+    backTip:    'Vuelve al panel de tus proyectos sin reservar a nadie.',
+    profileTip: 'Abre el perfil completo de este profesional con sus datos y reseñas.',
+    calTip:     'Abre el perfil de este profesional, donde puedes elegir una fecha en su calendario.',
   },
 };
 
@@ -80,7 +90,7 @@ function ProCard({ pro, unit, t, siteName, tradeEntry = {}, typicalRate, slotsLe
           <p className="font-bold text-slate-800 text-base truncate">{pro.fullName}</p>
           {pro.avgGrade
             ? <div className="mt-0.5 mb-0.5"><GradeBadge avg={pro.avgGrade} count={pro.gradeCount ?? 0} onOpen={onOpenProfile} /></div>
-            : <button type="button" onClick={(e) => { e.stopPropagation(); onOpenProfile(); }} className="text-[10px] text-slate-300 italic mt-0.5 hover:text-sky-400 transition">View profile</button>
+            : <Tip text={t.profileTip}><button type="button" onClick={(e) => { e.stopPropagation(); onOpenProfile(); }} className="text-[10px] text-slate-300 italic mt-0.5 hover:text-sky-400 transition">View profile</button></Tip>
           }
           {siteBooking
             ? <p className="text-xs text-slate-400 truncate">📍 {pro.address}</p>
@@ -133,12 +143,14 @@ function ProCard({ pro, unit, t, siteName, tradeEntry = {}, typicalRate, slotsLe
               🚫 Slots Full
             </span>
           ) : (
+            <Tip text={t.calTip}>
             <button
               onClick={(e) => { e.stopPropagation(); onOpenCalendar(pro._id); }}
               className="flex items-center gap-1.5 text-sm font-semibold text-orange-600 bg-orange-50 hover:bg-orange-100 border border-orange-200 px-4 py-2 rounded-xl transition active:scale-95"
             >
               📅 {t.openCal}
             </button>
+            </Tip>
           )}
         </div>
       </div>
@@ -174,6 +186,9 @@ export default function TradeSearchResultsPage() {
         siteName:     directSearch ? '' : siteName,
         siteAddress:  directSearch ? '' : siteAddress,
         siteId:       directSearch ? null : siteId,
+        // Quick search is still started from one of the contractor's projects —
+        // sent along so the trade pro's request card can show its photo
+        sourceSiteId: directSearch ? siteId : null,
         requiredDate: directSearch ? null : requiredDate,
         tradeName:    trade,
         workersNo:    tradeEntry.workers_no ?? 0,
@@ -195,12 +210,14 @@ export default function TradeSearchResultsPage() {
 
       {/* ── Sticky top bar ──────────────────────────────────────────── */}
       <div className="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-yellow-100 shadow-sm px-4 sm:px-8 py-3 flex items-center gap-4">
+        <Tip text={t.backTip} side="bottom">
         <button
           onClick={() => navigate('/dashboard/contractor')}
           className="flex items-center gap-2 text-amber-600 hover:text-amber-500 font-semibold text-sm transition"
         >
           {t.back}
         </button>
+        </Tip>
         <div className="h-5 w-px bg-slate-200" />
         <div className="flex items-center gap-2">
           <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-sky-400 to-amber-400 flex items-center justify-center shadow">
@@ -218,6 +235,7 @@ export default function TradeSearchResultsPage() {
           <h1 className="text-lg sm:text-xl font-extrabold text-slate-800 leading-snug">
             {t.title(trade, siteName)}
           </h1>
+          <Intro>{t.intro}</Intro>
           <p className="text-sm text-slate-400 mt-1">{t.found(results.length)}</p>
         </div>
 
