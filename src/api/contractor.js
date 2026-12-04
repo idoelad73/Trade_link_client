@@ -100,8 +100,10 @@ export const getPaymentApprovalsCount  = ()               => api.get('/contracto
 export const getPaymentApprovals       = ()               => api.get('/contractor/payment-approvals').then(r => r.data.orders);
 // Returns { deleted: true, _id } on rejection OR { order } on approval
 // Returns 402 { needsOverage, overageAmount, clientSecret, piId } if hours exceed deposit
-export const updatePaymentApproval = (orderId, status, overagePiId = null) =>
-  api.patch(`/contractor/payment-approvals/${orderId}`, { status, ...(overagePiId ? { overagePiId } : {}) }).then(r => r.data);
+// extra.expectedSum — the total the contractor was shown; the server approves
+// nothing if the total has changed since (answers 409 `amount_changed`).
+export const updatePaymentApproval = (orderId, status, overagePiId = null, extra = {}) =>
+  api.patch(`/contractor/payment-approvals/${orderId}`, { status, ...(overagePiId ? { overagePiId } : {}), ...extra }).then(r => r.data);
 
 
 // Trade types (for dropdown)

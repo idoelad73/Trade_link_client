@@ -122,8 +122,8 @@ function generatePDF(r) {
 
   const rows = [
     ['Contractor',     r.contractor_name       ?? '—'],
-    ['Site / Project', r.site_name             ?? '—'],
-    ['Address',        r.site_address          ?? '—'],
+    ['Site / Project', r.site_name             || '—'],
+    ['Address',        r.site_address          || '—'],
     ['Date',           fmtDate(r.date)],
     ['Hours Worked',   `${r.actual_hours ?? '—'}h`],
     ['Workers',        String(r.workers_no ?? '—')],
@@ -149,9 +149,8 @@ function generatePDF(r) {
 
   // Plain ASCII hyphen only — jsPDF's built-in Helvetica is WinAnsi-encoded and
   // has no glyph for '−' (U+2212 MINUS SIGN), which rendered as a stray '"'.
+  // Only what the pro was paid — no job total or TradeLink commission
   const totals = [
-    ['Order Total',  money(r.order_sum),     false],
-    ['Platform Fee', `-${money(r.fee_sum)}`, false],
     ['Your Payout',  money(r.payment_sum),   true],
   ];
   totals.forEach(([label, value, isLast]) => {
@@ -211,8 +210,8 @@ function ReceiptModal({ r, t, onClose }) {
             </div>
             <div className="bg-slate-50 rounded-2xl p-4">
               <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1">Site</p>
-              <p className="font-bold text-slate-800 text-sm">{r.site_name ?? '—'}</p>
-              <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{r.site_address ?? '—'}</p>
+              <p className="font-bold text-slate-800 text-sm">{r.site_name || '—'}</p>
+              {r.site_address && <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{r.site_address}</p>}
             </div>
           </div>
 
@@ -230,14 +229,6 @@ function ReceiptModal({ r, t, onClose }) {
           </div>
 
           <div className="space-y-2">
-            <div className="flex justify-between text-sm">
-              <span className="text-slate-500">Order Total</span>
-              <span className="font-semibold text-slate-800">{money(r.order_sum)}</span>
-            </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-slate-500">Platform Fee</span>
-              <span className="text-red-400 font-medium">−{money(r.fee_sum)}</span>
-            </div>
             <div className="flex justify-between items-center pt-2 border-t border-slate-100">
               <span className="font-bold text-slate-700">Your Payout</span>
               <span className="text-2xl font-extrabold text-sky-600">{money(r.payment_sum)}</span>
@@ -286,8 +277,9 @@ function SearchPanel({ t, onSearch, loading }) {
   useEffect(() => {
     const id = setTimeout(() => {
       const params = {};
-      if (contractor) params.contractorName = contractor;
-      if (site)       params.siteName       = site;
+      // Ids, not names: a receipt keeps the name it was issued with
+      if (contractor) params.contractorId = contractor;
+      if (site)       params.siteId       = site;
       if (dateFrom)   params.dateFrom       = dateFrom;
       if (dateTo)     params.dateTo         = dateTo;
       onSearch(params);
@@ -322,7 +314,7 @@ function SearchPanel({ t, onSearch, loading }) {
                 <option value="" disabled>{s.no_contractors}</option>
               )}
               {options.contractors.map((c) => (
-                <option key={c.id} value={c.name}>{c.name}</option>
+                <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">▾</span>
@@ -345,7 +337,7 @@ function SearchPanel({ t, onSearch, loading }) {
                 <option value="" disabled>{s.no_sites}</option>
               )}
               {options.sites.map((st) => (
-                <option key={st.id} value={st.name}>{st.name}</option>
+                <option key={st.id} value={st.id}>{st.name}</option>
               ))}
             </select>
             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">▾</span>
@@ -477,10 +469,6 @@ export default function TradeReceiptsPage() {
                           <span className="text-[10px] sm:text-xs text-slate-400">{label}</span>
                         </div>
                       ))}
-                      <div className="flex items-center gap-1 bg-slate-50 rounded-lg px-2 py-0.5 sm:px-2.5 sm:py-1">
-                        <span className="text-[10px] sm:text-xs text-slate-400 line-through">{money(r.order_sum)}</span>
-                        <span className="text-[10px] sm:text-xs text-red-400 font-medium">−{money(r.fee_sum)}</span>
-                      </div>
                       <div className="flex items-center gap-1 bg-sky-50 border border-sky-100 rounded-lg px-2 py-0.5 sm:px-2.5 sm:py-1 ml-auto">
                         <span className="text-[10px] sm:text-xs text-slate-500">Payout</span>
                         <span className="text-xs sm:text-sm font-extrabold text-sky-600">{money(r.payment_sum)}</span>

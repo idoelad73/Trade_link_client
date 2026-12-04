@@ -6,6 +6,7 @@ import useUIStore from '../../stores/uiStore';
 import useAuthStore from '../../stores/authStore';
 import { registerContractor } from '../../api/auth.js';
 import { CONTRACTOR_EXPERTISE } from '../../constants/trades.js';
+import { isBlank } from '../../utils/requiredText.js';
 import TermsCheckbox, { termsError, TERMS_VERSION } from '../../components/shared/TermsCheckbox.jsx';
 import api from '../../api/axios.js';
 import PasswordChecklist from '../../components/shared/PasswordChecklist.jsx';
@@ -172,6 +173,9 @@ const content = {
       passwordMatch: 'Passwords do not match',
       emailMatch: 'Email addresses do not match',
       expertiseRequired: 'Please select at least one area of expertise',
+      blankCompany: 'Please enter your company name.',
+      blankPhone: 'Please enter your phone number.',
+      blankAddress: 'Please enter your office address.',
     },
     requiredNote: 'Fields marked * are required.',
     intros: {
@@ -219,6 +223,9 @@ const content = {
       passwordMatch: 'Las contraseñas no coinciden',
       emailMatch: 'Los correos electrónicos no coinciden',
       expertiseRequired: 'Selecciona al menos un área de especialidad',
+      blankCompany: 'Ingresa el nombre de tu empresa.',
+      blankPhone: 'Ingresa tu número de teléfono.',
+      blankAddress: 'Ingresa la dirección de tu oficina.',
     },
     requiredNote: 'Los campos marcados con * son obligatorios.',
     intros: {
@@ -295,6 +302,10 @@ export default function ContractorRegister() {
     if (form.password !== form.confirmPassword) {
       return setError(t.errors.passwordMatch);
     }
+    // The browser's "required" accepts a field of spaces only
+    if (isBlank(form.companyName)) return setError(t.errors.blankCompany);
+    if (isBlank(form.phone))       return setError(t.errors.blankPhone);
+    if (isBlank(form.address))     return setError(t.errors.blankAddress);
     if (expertise.length === 0) {
       return setError(t.errors.expertiseRequired);
     }
@@ -309,6 +320,9 @@ export default function ContractorRegister() {
       const { confirmPassword: _, confirmEmail: __, ...payload } = form;
       const data = await registerContractor({
         ...payload,
+        companyName:  form.companyName.trim(),
+        phone:        form.phone.trim(),
+        address:      form.address.trim(),
         expertise:    JSON.stringify(expertise),
         termsVersion: TERMS_VERSION,
       });

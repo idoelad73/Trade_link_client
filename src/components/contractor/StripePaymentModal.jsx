@@ -20,6 +20,8 @@ export default function StripePaymentModal({
   const [ready,      setReady]      = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg,   setErrorMsg]   = useState('');
+  // Deposit only: the card hold went through but saving it to the booking failed
+  const [heldIntent, setHeldIntent] = useState(null);
 
   useEffect(() => {
     if (!clientSecret) return;
@@ -50,9 +52,37 @@ export default function StripePaymentModal({
     return () => { try { pe.unmount(); } catch (_) {} };
   }, [clientSecret]);
 
+  // Tell the server that the deposit hold is in place. If that call fails the
+  // card IS held but the booking still says "no deposit" — so the popup stays
+  // open with a message and a "Try again" that repeats only this step. It used
+  // to log the error and close as if everything had worked.
+  const recordDeposit = async (paymentIntent) => {
+    try {
+      console.log('[stripe-modal] calling confirmDeposit — orderId:', orderId, 'messageId:', messageId, 'piId:', paymentIntent.id);
+      const result = await confirmDeposit(orderId, paymentIntent.id, messageId);
+      console.log('[stripe-modal] ✅ confirmDeposit OK — messageId:', result?.messageId);
+    } catch (err) {
+      console.error('[stripe-modal] ❌ confirmDeposit error:', err?.response?.data ?? err.message);
+      setHeldIntent(paymentIntent);
+      setErrorMsg('Your card hold was placed, but we could not save it to the booking. Press "Try again" — your card will not be held a second time.');
+      setSubmitting(false);
+      return;
+    }
+    onSuccess?.(paymentIntent);
+    onClose?.();
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!stripeRef.current || !elementsRef.current || submitting) return;
+    if (submitting) return;
+    // The hold is already placed — only the save to the booking is repeated
+    if (heldIntent) {
+      setSubmitting(true);
+      setErrorMsg('');
+      await recordDeposit(heldIntent);
+      return;
+    }
+    if (!stripeRef.current || !elementsRef.current) return;
     setSubmitting(true);
     setErrorMsg('');
 
@@ -75,13 +105,8 @@ export default function StripePaymentModal({
     } else {
       console.log('[stripe-modal] confirmPayment success — PI status:', paymentIntent?.status, 'id:', paymentIntent?.id);
       if (isDeposit && paymentIntent?.id) {
-        try {
-          console.log('[stripe-modal] calling confirmDeposit — orderId:', orderId, 'messageId:', messageId, 'piId:', paymentIntent.id);
-          const result = await confirmDeposit(orderId, paymentIntent.id, messageId);
-          console.log('[stripe-modal] ✅ confirmDeposit OK — messageId:', result.messageId);
-        } catch (err) {
-          console.error('[stripe-modal] ❌ confirmDeposit error:', err?.response?.data ?? err.message);
-        }
+        await recordDeposit(paymentIntent);
+        return;
       }
       console.log('[stripe-modal] calling onSuccess — dashboard should refresh and turn trade card green');
       onSuccess?.(paymentIntent);
@@ -133,7 +158,7 @@ export default function StripePaymentModal({
 
           {/* Error */}
           {errorMsg && (
-            <div className="bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-xs text-red-600 font-medium">
+            <div role="alert" className="bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-xs text-red-600 font-medium">
               ⚠️ {errorMsg}
             </div>
           )}
@@ -157,6 +182,8 @@ export default function StripePaymentModal({
             >
               {submitting
                 ? <><span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />Processing…</>
+                : heldIntent
+                  ? 'Try again'
                 : isDeposit
                   ? `🔒 Authorize Hold $${amount?.toFixed(2)}`
                   : `Pay $${amount?.toFixed(2)}`}

@@ -4,7 +4,10 @@ import { z } from 'zod';
 import Navbar from '../../components/Navbar';
 import useUIStore from '../../stores/uiStore';
 import useAuthStore from '../../stores/authStore';
+import Swal from 'sweetalert2';
 import { registerTrade } from '../../api/auth.js';
+import { rateInRange } from '../../utils/hourlyRate.js';
+import { isBlank } from '../../utils/requiredText.js';
 import { TRADE_PROFESSIONALITIES } from '../../constants/trades.js';
 import TermsCheckbox, { termsError, TERMS_VERSION } from '../../components/shared/TermsCheckbox.jsx';
 import api from '../../api/axios.js';
@@ -55,6 +58,9 @@ const content = {
       zip: 'ZIP Code',
       hourlyRate: 'Hourly Rate',
       rateRequired: 'Please enter your hourly rate (a number above $0).',
+      rateRange: 'Your hourly rate must be between $1 and $1,000 (dollars and cents).',
+      locationMissingTitle: 'We could not find your address on the map',
+      locationMissing: 'Your account is ready, but until your address is found contractors cannot see you in their search and Find Jobs will not work. Open Trade Info, check your address and press Save — or turn on Location Sharing there.',
       photo: 'Profile Photo',
       licenseDoc: 'Trade License',
       insuranceDoc: 'Insurance Certificate',
@@ -93,6 +99,8 @@ const content = {
       passwordMatch: 'Passwords do not match',
       emailMatch: 'Email addresses do not match',
       required: 'All fields are required',
+      blankName: 'Please enter your full name.',
+      blankPhone: 'Please enter your phone number.',
     },
     requiredNote: 'Fields marked * are required.',
     intros: {
@@ -149,6 +157,9 @@ const content = {
       zip: 'Código Postal',
       hourlyRate: 'Tarifa por Hora',
       rateRequired: 'Ingresa tu tarifa por hora (un número mayor que $0).',
+      rateRange: 'Tu tarifa por hora debe estar entre $1 y $1,000 (dólares y centavos).',
+      locationMissingTitle: 'No pudimos encontrar tu dirección en el mapa',
+      locationMissing: 'Tu cuenta está lista, pero hasta que se encuentre tu dirección los contratistas no te verán en su búsqueda y Buscar Trabajos no funcionará. Abre Info del Profesional, revisa tu dirección y pulsa Guardar — o activa Compartir Ubicación allí.',
       photo: 'Foto de Perfil',
       licenseDoc: 'Licencia Comercial',
       insuranceDoc: 'Certificado de Seguro',
@@ -187,6 +198,8 @@ const content = {
       passwordMatch: 'Las contraseñas no coinciden',
       emailMatch: 'Los correos electrónicos no coinciden',
       required: 'Todos los campos son obligatorios',
+      blankName: 'Ingresa tu nombre completo.',
+      blankPhone: 'Ingresa tu número de teléfono.',
     },
     requiredNote: 'Los campos marcados con * son obligatorios.',
     intros: {
@@ -480,6 +493,10 @@ export default function TradeRegister() {
       return setError(emailValidation.error.errors[0].message);
     }
 
+    // The browser's "required" accepts a field of spaces only
+    if (isBlank(form.fullName)) return setError(t.errors.blankName);
+    if (isBlank(form.phone))    return setError(t.errors.blankPhone);
+
     if (!form.employmentType) {
       return setError(t.fields.workTypeRequired);
     }
@@ -489,8 +506,11 @@ export default function TradeRegister() {
 
     // Hourly rate drives the booking deposit and the pay — required
     const rate = Number(form.hourlyRate);
-    if (!form.hourlyRate || !Number.isFinite(rate) || rate <= 0 || rate > 1000) {
+    if (!form.hourlyRate || !Number.isFinite(rate) || rate <= 0) {
       return setError(t.fields.rateRequired);
+    }
+    if (!rateInRange(form.hourlyRate)) {
+      return setError(t.fields.rateRange);
     }
 
     if (!isPasswordValid(form.password)) {
@@ -516,7 +536,9 @@ export default function TradeRegister() {
       const fd = new FormData();
       fd.append('termsVersion', TERMS_VERSION);
       Object.entries(form).forEach(([k, v]) => {
-        if (v !== null && v !== undefined && k !== 'confirmPassword' && k !== 'confirmEmail') fd.append(k, v);
+        if (v === null || v === undefined || k === 'confirmPassword' || k === 'confirmEmail') return;
+        // Text is sent without spaces around it (never the password)
+        fd.append(k, typeof v === 'string' && k !== 'password' ? v.trim() : v);
       });
       Object.entries(files).forEach(([k, v]) => {
         if (v) fd.append(k, v);
@@ -529,6 +551,17 @@ export default function TradeRegister() {
       console.log('[Register] Sending registration request...');
       const data = await registerTrade(fd);
       setAuth(data);
+      // The address lookup failed: say so now (it used to be silent — the pro
+      // was simply invisible). The server tries again at every login.
+      if (data?.locationMissing) {
+        await Swal.fire({
+          icon: 'warning',
+          title: t.fields.locationMissingTitle,
+          text: t.fields.locationMissing,
+          confirmButtonColor: '#0ea5e9',
+          customClass: { popup: 'rounded-3xl' },
+        });
+      }
       // The wallet is ready — the bank account is asked for only at payout time
       navigate('/dashboard/trade');
     } catch (err) {
@@ -749,15 +782,16 @@ export default function TradeRegister() {
             <AddressField
               inputCls={inputCls}
               placeholder={t.placeholders.address}
-              onSelect={({ address, city, state, zip, lat, lng }) =>
+              onSelect={({ address, city, state, zip }) =>
                 setForm(f => ({
                   ...f,
                   ...(address !== undefined && { address }),
                   ...(city    !== undefined && city    && { city }),
                   ...(state   !== undefined && state   && { state }),
                   ...(zip     !== undefined && zip     && { zip }),
-                  // Use Photon's coordinates so stored location matches the typed address
-                  ...(lat != null && lng != null && { latitude: lat, longitude: lng, locationConsent: true }),
+                  // The suggestion's map point is NOT the user's GPS and picking an
+                  // address is not consent: it used to switch Location Sharing on
+                  // by itself. The server places the pro from the address they submit.
                 }))
               }
             />

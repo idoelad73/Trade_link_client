@@ -35,6 +35,12 @@ const content = {
     doneText:  (a, b, d) => `${a} is being sent to ••${b}.${d ? ` Expected by ${d}.` : ''}`,
     generic:   'The payout could not be sent. Please try again.',
     clearingAmt: 'Still clearing at Stripe',
+    notYetAmt:   'Not available to pay out yet',
+    notIncluded: 'Not included in this payout:',
+    partOnHold:  (a) => `${a} still being collected`,
+    partClearing:(a) => `${a} clearing at Stripe`,
+    onHoldHint:  'This money is still being collected and cannot be sent to your bank yet. Pressing the button checks again and moves whatever has been collected into your wallet; it can be paid out once it clears (about 2 business days).',
+    checkAgain:  'Check again',
     saveBank:  'Save bank account',
     clearingHint: 'Card payments take about 2 business days to clear. Save your bank now — then press Payout again once the money is available.',
     savedTitle:'Bank account saved',
@@ -46,7 +52,7 @@ const content = {
     tipAccount: 'Your checking or savings account number, printed next to the routing number on checks.',
     tipTos:     'Stripe moves your earnings; you only need to accept its terms once, before your first transfer.',
     tipVerify:  "Opens Stripe's secure page to confirm your identity so transfers can be released.",
-    tipSubmit:  'Sends all the money available in your wallet to your bank — usually arrives in 1–2 business days.',
+    tipSubmit:  'Sends the money available in your wallet to your bank — usually arrives in 1–2 business days. Money still being collected or clearing is not part of it.',
     tipSave:    'Stores this bank account now so you can send the money as soon as it is released.',
     savedText: (a, b) => `Your bank ••${b} is saved. ${a} is still clearing at Stripe (usually about 2 business days) — press Payout again once it's available.`,
   },
@@ -76,6 +82,12 @@ const content = {
     doneText:  (a, b, d) => `${a} se está enviando a ••${b}.${d ? ` Llega aprox. el ${d}.` : ''}`,
     generic:   'No se pudo enviar el retiro. Inténtalo de nuevo.',
     clearingAmt: 'Aún en proceso en Stripe',
+    notYetAmt:   'Aún no disponible para retirar',
+    notIncluded: 'No incluido en este retiro:',
+    partOnHold:  (a) => `${a} aún por cobrar`,
+    partClearing:(a) => `${a} en proceso en Stripe`,
+    onHoldHint:  'Este dinero aún se está cobrando y todavía no puede enviarse a tu banco. El botón vuelve a revisar y pasa a tu billetera lo que ya se haya cobrado; podrá retirarse cuando se libere (unos 2 días hábiles).',
+    checkAgain:  'Revisar de nuevo',
     saveBank:  'Guardar cuenta bancaria',
     clearingHint: 'Los pagos con tarjeta tardan unos 2 días hábiles en liberarse. Guarda tu banco ahora y presiona Retirar de nuevo cuando el dinero esté disponible.',
     savedTitle:'Cuenta bancaria guardada',
@@ -87,7 +99,7 @@ const content = {
     tipAccount: 'El número de tu cuenta de cheques o ahorros, impreso junto al número de ruta en los cheques.',
     tipTos:     'Stripe mueve tus ganancias; solo necesitas aceptar sus términos una vez, antes de tu primera transferencia.',
     tipVerify:  'Abre la página segura de Stripe para confirmar tu identidad y liberar las transferencias.',
-    tipSubmit:  'Envía todo el dinero disponible en tu billetera a tu banco; normalmente llega en 1–2 días hábiles.',
+    tipSubmit:  'Envía el dinero disponible en tu billetera a tu banco; normalmente llega en 1–2 días hábiles. El dinero aún por cobrar o en proceso no se incluye.',
     tipSave:    'Guarda esta cuenta bancaria ahora para enviar el dinero en cuanto se libere.',
     savedText: (a, b) => `Tu banco ••${b} está guardado. ${a} aún está en proceso en Stripe (unos 2 días hábiles) — presiona Retirar de nuevo cuando esté disponible.`,
   },
@@ -123,10 +135,17 @@ export default function PayoutModal({ wallet, onClose, onPaid, onVerify }) {
   const inFlight = useRef(false);
 
   const needsTos = !wallet.hasAccount;
-  const payable  = (wallet.available ?? 0) + (wallet.onHold ?? 0);
-  // Nothing payable yet but money is clearing → the dialog saves the bank now
-  const clearingOnly = payable <= 0 && (wallet.pending ?? 0) > 0;
-  const amount   = clearingOnly ? wallet.pending : payable;
+  // What a payout sends: the AVAILABLE balance, nothing else. The button used
+  // to add the money still being collected ("Pay out $620.00") — the server
+  // then sent $360.00 and nobody said why.
+  const payable  = wallet.available ?? 0;
+  const pending  = wallet.pending ?? 0;
+  const onHold   = wallet.onHold ?? 0;
+  const notYet   = pending + onHold;          // earned, not payable yet
+  // Nothing payable yet → the dialog saves the bank (and asks the server to
+  // bring in what it can); it never promises an amount.
+  const clearingOnly = payable <= 0 && notYet > 0;
+  const amount   = clearingOnly ? notYet : payable;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -188,6 +207,8 @@ export default function PayoutModal({ wallet, onClose, onPaid, onVerify }) {
             <div className="mx-auto w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center text-3xl mb-4">⏳</div>
             <h3 className="text-lg font-extrabold text-slate-800">{t.savedTitle}</h3>
             <p className="text-sm text-slate-500 mt-2">{t.savedText(money(done.clearing), done.bank?.last4 ?? '••••')}</p>
+            {/* Earnings that could not be brought into the wallet, and why */}
+            {done.note && <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mt-3 text-left leading-relaxed">{done.note}</p>}
             <button onClick={onClose} className="mt-6 w-full py-3 rounded-2xl bg-sky-500 hover:bg-sky-400 text-white font-bold transition">{t.close}</button>
           </div>
         ) : done ? (
@@ -198,6 +219,8 @@ export default function PayoutModal({ wallet, onClose, onPaid, onVerify }) {
               {t.doneText(money(done.payout.amount), done.bank?.last4 ?? '••••',
                 done.payout.arrivalDate ? new Date(`${done.payout.arrivalDate}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : null)}
             </p>
+            {/* Why some earnings were not part of this payout */}
+            {done.note && <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mt-3 text-left leading-relaxed">{done.note}</p>}
             <button onClick={onClose} className="mt-6 w-full py-3 rounded-2xl bg-sky-500 hover:bg-sky-400 text-white font-bold transition">{t.close}</button>
           </div>
         ) : (
@@ -206,8 +229,14 @@ export default function PayoutModal({ wallet, onClose, onPaid, onVerify }) {
               <div>
                 <h3 className="text-lg font-extrabold text-slate-800">🏦 {t.title}</h3>
                 <Intro tone="sky">{clearingOnly ? t.introSave : t.introPay}</Intro>
-                <p className="text-xs text-slate-400 mt-0.5">{clearingOnly ? t.clearingAmt : t.amount}</p>
-                <p className="text-3xl font-extrabold text-sky-600 tabular-nums">{money(amount)}</p>
+                <p className="text-xs text-slate-400 mt-0.5">{!clearingOnly ? t.amount : onHold > 0 ? t.notYetAmt : t.clearingAmt}</p>
+                <p className="text-3xl font-extrabold text-sky-600 tabular-nums" data-testid="payout-amount">{money(amount)}</p>
+                {!clearingOnly && notYet > 0 && (
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed" data-testid="payout-not-included">
+                    {t.notIncluded}{' '}
+                    {[onHold > 0 && t.partOnHold(money(onHold)), pending > 0 && t.partClearing(money(pending))].filter(Boolean).join(' · ')}
+                  </p>
+                )}
               </div>
               <button type="button" onClick={onClose} disabled={sending} aria-label={t.cancel}
                 className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 text-lg flex items-center justify-center transition">×</button>
@@ -258,7 +287,9 @@ export default function PayoutModal({ wallet, onClose, onPaid, onVerify }) {
             )}
 
             {clearingOnly && !error && (
-              <p className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-800 leading-relaxed">⏳ {t.clearingHint}</p>
+              <p className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-800 leading-relaxed">
+                ⏳ {onHold > 0 ? t.onHoldHint : t.clearingHint}
+              </p>
             )}
             {error && <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-600">{error}</div>}
             {needsVerify && onVerify && (
@@ -273,7 +304,7 @@ export default function PayoutModal({ wallet, onClose, onPaid, onVerify }) {
             <Tip text={clearingOnly ? t.tipSave : t.tipSubmit} block>
             <button type="submit" disabled={sending}
               className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-500 to-amber-400 text-white font-extrabold shadow-lg shadow-sky-200 hover:shadow-xl active:scale-[0.99] transition disabled:opacity-60">
-              {sending ? t.sending : clearingOnly ? t.saveBank : t.submit(money(amount))}
+              {sending ? t.sending : !clearingOnly ? t.submit(money(amount)) : newBank ? t.saveBank : t.checkAgain}
             </button>
             </Tip>
             <p className="text-[11px] text-slate-400 text-center leading-relaxed">{t.secure}</p>

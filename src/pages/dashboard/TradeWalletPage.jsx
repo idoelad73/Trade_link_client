@@ -13,7 +13,7 @@ const content = {
   en: {
     back:      '← Dashboard',
     title:     'My Wallet',
-    subtitle:  'Your earnings from approved jobs, after TradeLink\'s commission.',
+    subtitle:  'Your earnings from approved jobs.',
     available: 'Available to pay out',
     pending:   'Clearing',
     onHold:    'Being collected',
@@ -24,7 +24,7 @@ const content = {
     jobs:      'Jobs',
     direct:    'Direct booking',
     jobsEmpty: 'No paid jobs yet. Earnings appear here once a contractor approves your hours.',
-    cols:      { date: 'Date', project: 'Project', contractor: 'Contractor', hours: 'Hours', total: 'Job total', fee: 'Commission', amount: 'You earn', status: 'Status' },
+    cols:      { date: 'Date', project: 'Project', contractor: 'Contractor', hours: 'Hours', amount: 'You earn', status: 'Status' },
     status:    { in_wallet: 'In wallet', on_hold: 'Being collected', processing: 'Processing' },
     partOwed:  (a) => `${a} still to come`,
     unavailableTitle: 'We can\'t reach our payment provider right now',
@@ -33,6 +33,24 @@ const content = {
     verifyExpired: 'That Stripe link expired before you finished. Press "Verify with Stripe" to get a new one.',
     history:   'Payout history',
     po:        { paid: 'Arrived', pending: 'On the way', in_transit: 'On the way', failed: 'Failed', canceled: 'Canceled' },
+    // Why a payout failed — Stripe's failure codes in plain words
+    poFail: {
+      no_account:              'The bank could not find this account — check the account and routing numbers.',
+      account_closed:          'This bank account is closed.',
+      invalid_account_number:  'The account number is not valid.',
+      bank_account_restricted: 'This bank account cannot receive payouts.',
+      account_frozen:          'This bank account is frozen.',
+      could_not_process:       'The bank could not process the payout.',
+      debit_not_authorized:    'The bank refused the transfer.',
+      invalid_currency:        'This bank account cannot receive US dollars.',
+      declined:                'The bank declined the payout.',
+      other:                   'The bank returned the payout.',
+    },
+    poReturned:  'The money went back to your wallet.',
+    badBankTitle: 'Your last payout was sent back by the bank',
+    badBankText:  (reason) => `${reason} Your money is safe in your wallet — enter a different bank account and press Payout again.`,
+    changeBank:   'Change bank account',
+    changeBankTip: 'Opens the payout window where you can enter a new routing and account number.',
     arrives:   'Arrives',
     loadError: 'Could not load your wallet. Please try again.',
     retry:     'Try again',
@@ -44,15 +62,14 @@ const content = {
       available: 'Money you can send to your bank right now.',
       pending:   'Card payments take about 2 business days to clear at Stripe before you can pay them out.',
       onHold:    "Approved work the contractor's payment has not fully covered yet; it moves to your wallet once collected.",
-      earned:    'Everything you have earned on TradeLink, after commission.',
-      fee:       "TradeLink's commission, taken out of the job total.",
+      earned:    'Everything you have earned on TradeLink.',
       status:    'Shows whether the money for each job is ready to pay out or still being collected from the contractor.',
     },
   },
   es: {
     back:      '← Panel',
     title:     'Mi Billetera',
-    subtitle:  'Tus ganancias de trabajos aprobados, después de la comisión de TradeLink.',
+    subtitle:  'Tus ganancias de trabajos aprobados.',
     available: 'Disponible para retirar',
     pending:   'En proceso',
     onHold:    'Por cobrar',
@@ -63,7 +80,7 @@ const content = {
     jobs:      'Trabajos',
     direct:    'Reserva directa',
     jobsEmpty: 'Aún no hay trabajos pagados. Las ganancias aparecen aquí cuando un contratista aprueba tus horas.',
-    cols:      { date: 'Fecha', project: 'Proyecto', contractor: 'Contratista', hours: 'Horas', total: 'Total', fee: 'Comisión', amount: 'Tú ganas', status: 'Estado' },
+    cols:      { date: 'Fecha', project: 'Proyecto', contractor: 'Contratista', hours: 'Horas', amount: 'Tú ganas', status: 'Estado' },
     status:    { in_wallet: 'En billetera', on_hold: 'Por cobrar', processing: 'Procesando' },
     partOwed:  (a) => `Faltan ${a}`,
     unavailableTitle: 'No podemos conectar con nuestro proveedor de pagos en este momento',
@@ -72,6 +89,23 @@ const content = {
     verifyExpired: 'Ese enlace de Stripe venció antes de terminar. Presiona "Verificar con Stripe" para obtener uno nuevo.',
     history:   'Historial de retiros',
     po:        { paid: 'Recibido', pending: 'En camino', in_transit: 'En camino', failed: 'Falló', canceled: 'Cancelado' },
+    poFail: {
+      no_account:              'El banco no encontró esta cuenta — revisa el número de cuenta y de ruta.',
+      account_closed:          'Esta cuenta bancaria está cerrada.',
+      invalid_account_number:  'El número de cuenta no es válido.',
+      bank_account_restricted: 'Esta cuenta bancaria no puede recibir pagos.',
+      account_frozen:          'Esta cuenta bancaria está congelada.',
+      could_not_process:       'El banco no pudo procesar el pago.',
+      debit_not_authorized:    'El banco rechazó la transferencia.',
+      invalid_currency:        'Esta cuenta bancaria no puede recibir dólares.',
+      declined:                'El banco rechazó el pago.',
+      other:                   'El banco devolvió el pago.',
+    },
+    poReturned:  'El dinero volvió a tu billetera.',
+    badBankTitle: 'El banco devolvió tu último retiro',
+    badBankText:  (reason) => `${reason} Tu dinero está seguro en tu billetera — ingresa otra cuenta bancaria y presiona Retirar de nuevo.`,
+    changeBank:   'Cambiar cuenta bancaria',
+    changeBankTip: 'Abre la ventana de retiro para ingresar un nuevo número de ruta y de cuenta.',
     arrives:   'Llega',
     loadError: 'No se pudo cargar tu billetera. Inténtalo de nuevo.',
     retry:     'Reintentar',
@@ -83,8 +117,7 @@ const content = {
       available: 'Dinero que puedes enviar a tu banco ahora mismo.',
       pending:   'Los pagos con tarjeta tardan unos 2 días hábiles en liberarse en Stripe antes de poder retirarlos.',
       onHold:    'Trabajo aprobado que el pago del contratista aún no cubre por completo; pasa a tu billetera al cobrarse.',
-      earned:    'Todo lo que has ganado en TradeLink, después de la comisión.',
-      fee:       'La comisión de TradeLink, descontada del total del trabajo.',
+      earned:    'Todo lo que has ganado en TradeLink.',
       status:    'Indica si el dinero de cada trabajo ya se puede retirar o aún se está cobrando al contratista.',
     },
   },
@@ -196,6 +229,28 @@ export default function TradeWalletPage() {
               startOpen={verifyNow}
             />
 
+            {/* The bank sent the last payout back — say why and offer to change the bank */}
+            {(() => {
+              const last = wallet.payouts?.[0];
+              const badBank = ['errored', 'verification_failed'].includes(wallet.bank?.status);
+              if (!(last?.status === 'failed' || badBank)) return null;
+              const reason = last?.status === 'failed' ? (t.poFail[last.failureCode] ?? t.poFail.other) : t.poFail.other;
+              return (
+                <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
+                  <div className="flex-1">
+                    <p className="text-sm font-bold text-red-700">⚠️ {t.badBankTitle}</p>
+                    <p className="text-xs text-red-600 mt-0.5">{t.badBankText(reason)}</p>
+                  </div>
+                  <Tip text={t.changeBankTip}>
+                    <button type="button" onClick={() => setPayoutOpen(true)}
+                      className="flex-shrink-0 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition">
+                      {t.changeBank}
+                    </button>
+                  </Tip>
+                </div>
+              );
+            })()}
+
             {/* Balance card */}
             <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-sky-500 via-sky-400 to-amber-400 text-white shadow-xl shadow-sky-200/60 p-6 sm:p-8">
               <div className="absolute -top-16 -right-16 w-56 h-56 rounded-full bg-white/10" />
@@ -255,8 +310,6 @@ export default function TradeWalletPage() {
                           <th className="px-3 py-3 font-semibold">{t.cols.project}</th>
                           <th className="px-3 py-3 font-semibold">{t.cols.contractor}</th>
                           <th className="px-3 py-3 font-semibold text-right">{t.cols.hours}</th>
-                          <th className="px-3 py-3 font-semibold text-right">{t.cols.total}</th>
-                          <th className="px-3 py-3 font-semibold text-right">{t.cols.fee}<InfoTip text={t.tips.fee} side="bottom" /></th>
                           <th className="px-3 py-3 font-semibold text-right">{t.cols.amount}</th>
                           <th className="px-6 py-3 font-semibold">{t.cols.status}<InfoTip text={t.tips.status} side="bottom" /></th>
                         </tr>
@@ -268,8 +321,6 @@ export default function TradeWalletPage() {
                             <td className="px-3 py-3.5 font-semibold text-slate-800">{j.project ?? t.direct}</td>
                             <td className="px-3 py-3.5 text-slate-500">{j.contractor}</td>
                             <td className="px-3 py-3.5 text-right tabular-nums text-slate-500 whitespace-nowrap">{j.hours}{t.hrs}{j.workers > 1 ? ` × ${j.workers}` : ''}</td>
-                            <td className="px-3 py-3.5 text-right tabular-nums text-slate-500">{money(j.total)}</td>
-                            <td className="px-3 py-3.5 text-right tabular-nums text-slate-400">−{money(j.fee)}</td>
                             <td className="px-3 py-3.5 text-right tabular-nums font-extrabold text-emerald-600">{money(j.amount)}</td>
                             <td className="px-6 py-3.5">
                               <span className={`inline-flex text-[11px] font-semibold px-2.5 py-1 rounded-full border whitespace-nowrap ${STATUS_STYLE[j.status]}`}>
@@ -296,7 +347,7 @@ export default function TradeWalletPage() {
                         </div>
                         <div className="flex items-center justify-between mt-2">
                           <p className="text-[11px] text-slate-400 tabular-nums">
-                            {j.hours}{t.hrs} · {money(j.total)} − {money(j.fee)}
+                            {j.hours}{t.hrs}{j.workers > 1 ? ` × ${j.workers}` : ''}
                           </p>
                           <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${STATUS_STYLE[j.status]}`}>{t.status[j.status]}</span>
                         </div>
@@ -319,11 +370,16 @@ export default function TradeWalletPage() {
                     <li key={p.id} className="px-5 sm:px-6 py-3.5 flex items-center justify-between gap-3">
                       <div>
                         <p className="text-sm font-semibold text-slate-700">{fmtDate(p.created)}</p>
-                        {p.arrivalDate && <p className="text-xs text-slate-400">{t.arrives} {fmtDate(p.arrivalDate)}</p>}
+                        {p.arrivalDate && p.status !== 'failed' && <p className="text-xs text-slate-400">{t.arrives} {fmtDate(p.arrivalDate)}</p>}
+                        {p.status === 'failed' && (
+                          <p className="text-xs text-red-500 max-w-[22rem]">
+                            {t.poFail[p.failureCode] ?? t.poFail.other} {t.poReturned}
+                          </p>
+                        )}
                       </div>
                       <div className="text-right">
                         <p className="font-extrabold tabular-nums text-slate-800">{money(p.amount)}</p>
-                        <p className="text-[11px] text-slate-400">{t.po[p.status] ?? p.status}</p>
+                        <p className={`text-[11px] ${p.status === 'failed' ? 'text-red-500 font-semibold' : 'text-slate-400'}`}>{t.po[p.status] ?? p.status}</p>
                       </div>
                     </li>
                   ))}

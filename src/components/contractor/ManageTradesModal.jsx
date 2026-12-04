@@ -48,6 +48,7 @@ const content = {
     btn:         { save: 'Save Changes', saving: 'Saving…', cancel: 'Cancel' },
     error:       'Failed to save. Please try again.',
     manageBtn:   'Manage Trade',
+    lockedBtn:   'Booked — locked',
     projectName: 'Project Name',
     del: {
       title:     'Delete project',
@@ -68,6 +69,7 @@ const content = {
       close:     'Close',
     },
     nameError:   'Project name is required.',
+    tradesError: 'A project needs at least one trade. Add a trade before saving.',
     location:    'Location',
     address:     'Street Address',
     addressHint: 'Kept private — trade pros only see city and ZIP until they are booked.',
@@ -122,6 +124,7 @@ const content = {
       intro:          'Update the project\'s name, location and trades, then save — or delete the project at the bottom.',
       currentTip:     'Tap a trade to select it and use Manage Trade to edit it; × removes it from the project.',
       manageTip:      'Opens the selected trade so you can change its budget, workers and start date.',
+      lockedTip:      "A trade pro is booked for this trade, so its date, hours, workers and budget are locked and it can't be removed.",
       availableTip:   'Tap a trade to add it to the project with a budget and start date.',
       deleteTip:      'Checks for open bookings or deposits first, then asks you to confirm.',
       saveTip:        'Saves the name, location and trade changes to this project.',
@@ -171,6 +174,7 @@ const content = {
       close:     'Cerrar',
     },
     nameError:   'El nombre del proyecto es obligatorio.',
+    tradesError: 'Un proyecto necesita al menos un oficio. Agrega un oficio antes de guardar.',
     location:    'Ubicación',
     address:     'Dirección',
     addressHint: 'Es privada — los profesionales solo ven la ciudad y el código postal hasta ser reservados.',
@@ -180,6 +184,7 @@ const content = {
     optional:    '(opcional)',
     zipError:    'Ingresa un código postal (ZIP) válido de 5 dígitos.',
     manageBtn:   'Gestionar Oficio',
+    lockedBtn:   'Reservado — bloqueado',
     budget: {
       title:      'Establecer Presupuesto para',
       typeAmount: '💰 Monto Total',
@@ -226,6 +231,7 @@ const content = {
       intro:          'Actualiza el nombre, la ubicación y los oficios del proyecto y guarda — o elimina el proyecto al final.',
       currentTip:     'Toca un oficio para seleccionarlo y usa Gestionar Oficio para editarlo; × lo quita del proyecto.',
       manageTip:      'Abre el oficio seleccionado para cambiar su presupuesto, trabajadores y fecha de inicio.',
+      lockedTip:      'Hay un profesional reservado para este oficio: su fecha, horas, trabajadores y presupuesto están bloqueados y no se puede quitar.',
       availableTip:   'Toca un oficio para agregarlo al proyecto con presupuesto y fecha de inicio.',
       deleteTip:      'Primero revisa si hay reservas o depósitos pendientes y luego te pide confirmar.',
       saveTip:        'Guarda los cambios de nombre, ubicación y oficios de este proyecto.',
@@ -304,6 +310,12 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
 
   // Selected trade chip (click to select → orange)
   const [selectedTradeName, setSelectedTradeName] = useState(null);
+  // Trades with a booked pro (green on the dashboard, or fully assigned) are
+  // locked — the pro agreed to them and the deposit was priced on them.
+  // The server refuses such changes too (409 trade_booked).
+  // A booked trade still missing its job hours stays open so the hours can be
+  // added (the server keeps its date and workers locked).
+  const lockedTrades = new Set((site.tradesNeeded || []).filter((x) => (x.assigned || x.depositHeld) && hasJobHours(x)).map((x) => x.name));
 
   // ── Validation constants ───────────────────────────────────
   const MIN_AMOUNT  = 180;  // minimum $ amount
@@ -427,7 +439,7 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
   // ── EDIT flow handlers ─────────────────────────────────────
   const openTradeInfo = () => {
     const tr = trades.find((x) => x.name === selectedTradeName);
-    if (!tr) return;
+    if (!tr || lockedTrades.has(tr.name)) return;
     setTiTrade(tr);
     setTiBudgetType(tr.budgetType || 'amount');
     setTiBudgetValue(tr.budgetType === 'amount' ? (tr.maxAmount?.toString() ?? '') : '');
@@ -509,6 +521,7 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
   };
 
   const removeTrade = (name) => {
+    if (lockedTrades.has(name)) return;
     setTrades((prev) => prev.filter((x) => x.name !== name));
     if (selectedTradeName === name) setSelectedTradeName(null);
   };
@@ -523,6 +536,8 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
     const cityTrim = city.trim();
     const nameTrim    = name.trim();
     if (!nameTrim) return setError(t.nameError);
+    // A project needs at least one trade — the same rule as Add Project
+    if (trades.length === 0) return setError(t.tradesError);
     const addressTrim = address.trim();
     const locationChanged = zipTrim !== initialZip || cityTrim !== initialCity || addressTrim !== initialAddress;
     if (locationChanged && !addressTrim) return setError(t.addressError);
@@ -726,7 +741,18 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
             <div>
               <div className="flex items-center justify-between mb-3">
                 <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">{t.current}<InfoTip text={th.currentTip} /></p>
-                {selectedTradeName && (
+                {selectedTradeName && lockedTrades.has(selectedTradeName) && (
+                  <Tip text={th.lockedTip}>
+                  <button
+                    type="button"
+                    disabled
+                    className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl bg-slate-200 text-slate-500 cursor-not-allowed"
+                  >
+                    🔒 {t.lockedBtn}
+                  </button>
+                  </Tip>
+                )}
+                {selectedTradeName && !lockedTrades.has(selectedTradeName) && (
                   <Tip text={th.manageTip}>
                   <button
                     type="button"
@@ -748,6 +774,7 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
                 <div className="flex flex-wrap gap-2">
                   {trades.map((tr) => {
                     const isSelected = selectedTradeName === tr.name;
+                    const isLocked   = lockedTrades.has(tr.name);
                     return (
                       <div
                         key={tr.name}
@@ -755,12 +782,16 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
                         className={`group flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-xl border-2 text-xs font-semibold cursor-pointer transition-all duration-150 active:scale-95 ${
                           isSelected
                             ? 'bg-orange-400 border-orange-400 text-white shadow shadow-orange-200 scale-[1.03]'
+                            : isLocked
+                              ? 'bg-emerald-50 border-emerald-300 text-emerald-700 hover:border-emerald-400'
                             : tr.assigned
                               ? 'bg-orange-50 border-orange-300 text-orange-700 hover:border-orange-400'
                               : 'bg-amber-50 border-amber-200 text-amber-800 hover:border-amber-400'
                         }`}
                       >
-                        {tr.assigned && <span className={isSelected ? 'text-white' : 'text-orange-500'}>✓</span>}
+                        {isLocked
+                          ? <span title={th.lockedTip} className={isSelected ? 'text-white' : 'text-emerald-600'}>🔒</span>
+                          : tr.assigned && <span className={isSelected ? 'text-white' : 'text-orange-500'}>✓</span>}
                         <span>{tr.name}</span>
                         {!isSelected && <BudgetBadge trade={tr} missingLabel={t.noHours.badge} />}
                         {!isSelected && tr.requiredDate && (
@@ -772,7 +803,7 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
                         {isSelected && (
                           <span className="text-[10px] text-white/80 font-normal">tap again to deselect</span>
                         )}
-                        <button
+                        {!isLocked && <button
                           type="button"
                           onClick={(e) => { e.stopPropagation(); removeTrade(tr.name); }}
                           title="Remove"
@@ -781,7 +812,7 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
                               ? 'bg-white/30 hover:bg-white/50 text-white'
                               : 'bg-amber-200 hover:bg-red-200 text-amber-700 hover:text-red-600'
                           }`}
-                        >×</button>
+                        >×</button>}
                       </div>
                     );
                   })}

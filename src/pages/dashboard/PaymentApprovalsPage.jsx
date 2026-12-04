@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import useUIStore from '../../stores/uiStore.js';
@@ -35,9 +35,16 @@ const content = {
     intro:         'Hours your trade pros logged for finished work — check each one, then approve to pay them or reject it.',
     backTip:       'Returns to your projects dashboard.',
     tabsTip:       'Use the tabs below to show all work logs or only the ones waiting for your decision.',
-    approveTip:    'Asks you to confirm, then pays the pro from your deposit hold (plus any extra above it).',
+    approveTip:    'Asks you to confirm, then pays the pro: from your deposit hold when there is one, and from your card for the rest.',
     rejectTip:     'Declines these hours right away; nothing is paid for this log.',
     confirmIntro:  'Confirming releases this amount to the trade pro’s wallet.',
+    fromDeposit:   '💳 Charged from deposit hold',
+    fromCard:      '💳 Charged to your card',
+    amountChanged: (sum) => `The amount for these hours has changed${sum != null ? ` — it is now $${Number(sum).toFixed(2)}` : ''}. Nothing was approved. Please check the new total and approve again.`,
+    paidKept:      'Your payment went through, but the approval could not be completed. Press Approve again — your card will NOT be charged a second time.',
+    alreadyDone:   'This request was already handled. The list has been refreshed.',
+    depositBack:   (sum) => `$${Number(sum).toFixed(2)} of your deposit was not needed and goes back to your card.`,
+    rejectError:   'Could not reject these hours. Please try again.',
   },
   es: {
     back:       '← Volver a Proyectos',
@@ -62,9 +69,16 @@ const content = {
     intro:         'Horas que tus profesionales registraron por trabajo terminado: revisa cada una y apruébala para pagarles o recházala.',
     backTip:       'Vuelve al panel de tus proyectos.',
     tabsTip:       'Usa las pestañas de abajo para ver todos los registros o solo los que esperan tu decisión.',
-    approveTip:    'Te pide confirmar y luego paga al profesional desde tu depósito retenido (más cualquier extra).',
+    approveTip:    'Te pide confirmar y luego paga al profesional: desde tu depósito retenido si existe, y desde tu tarjeta por el resto.',
     rejectTip:     'Rechaza estas horas de inmediato; no se paga nada por este registro.',
     confirmIntro:  'Al confirmar, este monto se libera a la billetera del profesional.',
+    fromDeposit:   '💳 Se cobra del depósito retenido',
+    fromCard:      '💳 Se cobra a tu tarjeta',
+    amountChanged: (sum) => `El monto de estas horas ha cambiado${sum != null ? `: ahora es $${Number(sum).toFixed(2)}` : ''}. No se aprobó nada. Revisa el nuevo total y aprueba de nuevo.`,
+    paidKept:      'Tu pago se realizó, pero la aprobación no pudo completarse. Pulsa Aprobar otra vez: NO se cobrará tu tarjeta por segunda vez.',
+    alreadyDone:   'Esta solicitud ya fue procesada. La lista se ha actualizado.',
+    depositBack:   (sum) => `$${Number(sum).toFixed(2)} de tu depósito no fueron necesarios y vuelven a tu tarjeta.`,
+    rejectError:   'No se pudieron rechazar estas horas. Inténtalo de nuevo.',
   },
 };
 
@@ -84,18 +98,14 @@ function StatusBadge({ status, t }) {
 }
 
 // ── Single order row ──────────────────────────────────────────────────────────
-function OrderRow({ order, t, onApprove, onReject, approving }) {
-  const [loading, setLoading] = useState(false);
+// `busy` — what is running on THIS row right now: 'approve', 'reject' or null.
+// While anything runs, both buttons of the row are off; other rows are not
+// affected (and cannot switch this row's buttons back on).
+function OrderRow({ order, t, onApprove, onReject, busy }) {
+  const approving = busy === 'approve';
+  const loading   = busy === 'reject';
 
-  const handleReject = async () => {
-    if (loading) return;
-    setLoading(true);
-    try {
-      await onReject(order._id);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const handleReject = () => { if (!busy) onReject(order._id); };
 
   const pro    = order.trade_id;
   const site   = order.site_id;
@@ -169,8 +179,8 @@ function OrderRow({ order, t, onApprove, onReject, approving }) {
           <>
             <Tip text={t.approveTip}>
             <button
-              onClick={() => onApprove(order)}
-              disabled={loading || approving}
+              onClick={() => { if (!busy) onApprove(order); }}
+              disabled={!!busy}
               className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-white text-xs font-bold shadow shadow-emerald-200 transition-all active:scale-95"
             >
               {approving
@@ -182,7 +192,7 @@ function OrderRow({ order, t, onApprove, onReject, approving }) {
             <Tip text={t.rejectTip}>
             <button
               onClick={handleReject}
-              disabled={loading}
+              disabled={!!busy}
               className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-red-500 hover:bg-red-400 disabled:opacity-50 text-white text-xs font-bold shadow shadow-red-200 transition-all active:scale-95"
             >
               {loading
@@ -209,7 +219,29 @@ export default function PaymentApprovalsPage() {
   const [error,     setError]     = useState('');
   const [tab,       setTab]       = useState('all');
 
-  const [approving,    setApproving]    = useState(null);  // orderId being approved
+  // What is running, per order: { [orderId]: 'approve' | 'reject' }. It used to
+  // be ONE id for the whole page — starting on a second order switched the
+  // first order's Approve button back on while its payment was still running.
+  const [busy, setBusy] = useState({});
+  const busyRef = useRef({});          // same thing, readable at once (double clicks)
+  const begin = (id, what) => {
+    if (busyRef.current[id]) return false;
+    busyRef.current = { ...busyRef.current, [id]: what };
+    setBusy(busyRef.current);
+    return true;
+  };
+  const end = (id) => {
+    const { [id]: _done, ...rest } = busyRef.current;
+    busyRef.current = rest;
+    setBusy(rest);
+  };
+
+  // Extra payments the contractor has PAID in the popup, per order. Kept until
+  // the approval really goes through, and sent again with every new attempt —
+  // a failed follow-up call must never lead to a second charge. (The server
+  // remembers the payment too, so this also holds after a page reload.)
+  const paidRef = useRef(new Map());
+
   const [overageModal, setOverageModal] = useState(null);  // { clientSecret, overageAmount, piId, order }
 
   const load = async () => {
@@ -230,8 +262,71 @@ export default function PaymentApprovalsPage() {
 
   // ── Reject (no SweetAlert2 — quick action) ────────────────────────────────
   const handleReject = async (orderId) => {
-    await updatePaymentApproval(orderId, 'rejected');
-    setOrders((prev) => prev.filter((o) => o._id !== orderId));
+    if (!begin(orderId, 'reject')) return;
+    try {
+      await updatePaymentApproval(orderId, 'rejected');
+      paidRef.current.delete(orderId);
+      setOrders((prev) => prev.filter((o) => o._id !== orderId));
+    } catch (err) {
+      const data = err.response?.data ?? {};
+      if (err.response?.status === 404) { toast.info(t.alreadyDone); await load(); }
+      else toast.error(data.code && data.message ? data.message : t.rejectError);
+    } finally {
+      end(orderId);
+    }
+  };
+
+  // ── One approval attempt (after the confirm popup, or after paying) ─────────
+  const sendApproval = async (order, paidPiId = null) => {
+    try {
+      // expectedSum: the total shown on this page. If it changed meanwhile the
+      // server approves nothing and sends the new total back.
+      const res = await updatePaymentApproval(order._id, 'approved', paidPiId, { expectedSum: order.order_sum });
+      paidRef.current.delete(order._id);
+      setOrders((prev) => prev.filter((o) => o._id !== order._id));
+      toast.success(t.paySuccess, { duration: 5000 });
+      if (res?.depositReturned > 0) toast.info(t.depositBack(res.depositReturned), { duration: 7000 });
+      // Approval succeeded but the payout or receipt email may not have — the
+      // server reports those instead of failing the whole request silently.
+      (res?.warnings ?? []).forEach((w) => toast.warning(w.message, { duration: 9000 }));
+    } catch (err) {
+      const status = err.response?.status;
+      const data   = err.response?.data ?? {};
+
+      // 402 = hours exceeded deposit → need extra payment from contractor
+      if (status === 402 && data.needsOverage) {
+        const { clientSecret, overageAmount, piId, reason } = data;
+        setOverageModal({ clientSecret, overageAmount, piId, order, reason });
+        return;
+      }
+      // The server could not confirm the payment we sent — it is not usable
+      if (status === 402 && data.code === 'payment_not_verified') {
+        paidRef.current.delete(order._id);
+        toast.error(data.message || t.piError, { duration: 7000 });
+        return;
+      }
+      // The total changed since this page was loaded: show the new one
+      if (status === 409 && data.code === 'amount_changed') {
+        toast.warning(t.amountChanged(data.order_sum), { duration: 9000 });
+        await load();
+        return;
+      }
+      // Approved or rejected somewhere else (another tab) in the meantime
+      if (status === 404) {
+        toast.info(t.alreadyDone);
+        await load();
+        return;
+      }
+      // "Nothing was approved — try again" answers that explain themselves
+      // (already being processed, payment still processing, deposit not charged)
+      if (data.code && data.message) {
+        toast.error(data.message, { duration: 7000 });
+        return;
+      }
+      // Anything else (network, server error). When the contractor has already
+      // paid, say clearly that the payment is safe.
+      toast.error(paidPiId ? t.paidKept : t.piError, paidPiId ? { duration: 9000 } : {});
+    }
   };
 
   // ── Approve → SweetAlert2 confirm → server captures deposit + transfers ─────
@@ -245,16 +340,18 @@ export default function PaymentApprovalsPage() {
           : `${order.actual_hours}h × $${order.hourly_rate}/hr`)
       : `${order.actual_hours} hrs`;
 
-    const depositHeld = order.min_deposit ?? 0;
+    // What the deposit can still pay towards THIS job (older servers: the deposit)
+    const depositHeld = order.deposit_remaining ?? order.min_deposit ?? 0;
     const overageAmt  = parseFloat((order.order_sum - depositHeld).toFixed(2));
-    const depositLine = (depositHeld > 0 && overageAmt > 0)
+    // An extra amount under $0.50 is not charged (card minimum)
+    const depositLine = (depositHeld > 0 && overageAmt >= 0.5)
       ? `<div style="margin-top:10px;background:#faf5ff;border:1px solid #e9d5ff;border-radius:10px;padding:8px 12px;text-align:left;">
            <p style="font-size:11px;color:#7c3aed;margin:0 0 4px;font-weight:700;">💳 Deposit summary</p>
            <p style="font-size:11px;color:#64748b;margin:0 0 2px;">Deposit held: <b style="color:#7c3aed;">$${depositHeld.toFixed(2)}</b></p>
            <p style="font-size:11px;color:#64748b;margin:0 0 2px;">Actual total: <b style="color:#10b981;">$${order.order_sum.toFixed(2)}</b></p>
            <p style="font-size:11px;color:#ef4444;margin:0;font-weight:700;">+$${overageAmt.toFixed(2)} above deposit — extra charge required</p>
          </div>`
-      : `<p style="font-size:11px;color:#7c3aed;margin-top:6px;font-weight:600;">💳 Charged from deposit hold</p>`;
+      : `<p style="font-size:11px;color:#7c3aed;margin-top:6px;font-weight:600;">${depositHeld > 0 ? t.fromDeposit : t.fromCard}</p>`;
 
     const { isConfirmed } = await Swal.fire({
       title:              t.confirmTitle(pro?.fullName ?? ''),
@@ -288,41 +385,27 @@ export default function PaymentApprovalsPage() {
 
     if (!isConfirmed) return;
 
-    setApproving(order._id);
+    if (!begin(order._id, 'approve')) return;
     try {
-      const res = await updatePaymentApproval(order._id, 'approved');
-      setOrders((prev) => prev.filter((o) => o._id !== order._id));
-      toast.success(t.paySuccess, { duration: 5000 });
-      // Approval succeeded but the payout or receipt email may not have — the
-      // server reports those instead of failing the whole request silently.
-      (res?.warnings ?? []).forEach((w) => toast.warning(w.message, { duration: 9000 }));
-    } catch (err) {
-      // 402 = hours exceeded deposit → need extra payment from contractor
-      if (err.response?.status === 402 && err.response.data?.needsOverage) {
-        const { clientSecret, overageAmount, piId, reason } = err.response.data;
-        setOverageModal({ clientSecret, overageAmount, piId, order, reason });
-        return;
-      }
-      toast.error(t.piError);
+      // A payment already made for this order in an earlier attempt goes along
+      await sendApproval(order, paidRef.current.get(order._id) ?? null);
     } finally {
-      setApproving(null);
+      end(order._id);
     }
   };
 
   // Called after contractor pays the overage via Stripe modal
   const handleOverageSuccess = async (paymentIntent) => {
     const { order } = overageModal;
+    // Remembered BEFORE anything else: whatever happens to the call below, the
+    // next attempt presents this payment instead of asking for a new one.
+    if (paymentIntent?.id) paidRef.current.set(order._id, paymentIntent.id);
     setOverageModal(null);
-    setApproving(order._id);
+    if (!begin(order._id, 'approve')) return;
     try {
-      const res = await updatePaymentApproval(order._id, 'approved', paymentIntent?.id);
-      setOrders((prev) => prev.filter((o) => o._id !== order._id));
-      toast.success(t.paySuccess, { duration: 5000 });
-      (res?.warnings ?? []).forEach((w) => toast.warning(w.message, { duration: 9000 }));
-    } catch (err) {
-      toast.error(t.piError);
+      await sendApproval(order, paymentIntent?.id ?? paidRef.current.get(order._id) ?? null);
     } finally {
-      setApproving(null);
+      end(order._id);
     }
   };
 
@@ -427,7 +510,8 @@ export default function PaymentApprovalsPage() {
             t={t}
             onApprove={handleApprove}
             onReject={handleReject}
-            approving={approving === order._id}
+            // the row also stays locked while its payment popup is open
+            busy={busy[order._id] ?? (overageModal?.order?._id === order._id ? 'approve' : null)}
           />
         ))}
 

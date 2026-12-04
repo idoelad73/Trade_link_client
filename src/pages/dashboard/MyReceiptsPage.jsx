@@ -110,8 +110,8 @@ function generatePDF(r) {
   const rows = [
     ['Trade Professional', r.trade_name            ?? '—'],
     ['Professionality',    r.trade_professionality  ?? '—'],
-    ['Site / Project',     r.site_name             ?? '—'],
-    ['Address',            r.site_address          ?? '—'],
+    ['Site / Project',     r.site_name             || '—'],
+    ['Address',            r.site_address          || '—'],
     ['Date',               fmtDate(r.date)],
     ['Hours Worked',       `${r.actual_hours ?? '—'}h`],
     ['Workers',            String(r.workers_no ?? '—')],
@@ -188,8 +188,8 @@ function ReceiptModal({ r, t, onClose }) {
             </div>
             <div className="bg-slate-50 rounded-2xl p-4">
               <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1">Site</p>
-              <p className="font-bold text-slate-800 text-sm">{r.site_name ?? '—'}</p>
-              <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{r.site_address ?? '—'}</p>
+              <p className="font-bold text-slate-800 text-sm">{r.site_name || '—'}</p>
+              {r.site_address && <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{r.site_address}</p>}
             </div>
           </div>
 
@@ -251,8 +251,9 @@ function SearchPanel({ t, onSearch, loading }) {
   useEffect(() => {
     const id = setTimeout(() => {
       const params = {};
-      if (trade)    params.tradeName = trade;
-      if (site)     params.siteName  = site;
+      // Ids, not names: a receipt keeps the name it was issued with
+      if (trade)    params.tradeId = trade;
+      if (site)     params.siteId  = site;
       if (dateFrom) params.dateFrom  = dateFrom;
       if (dateTo)   params.dateTo    = dateTo;
       onSearch(params);
@@ -286,7 +287,7 @@ function SearchPanel({ t, onSearch, loading }) {
                 <option value="" disabled>{s.no_trades}</option>
               )}
               {options.trades.map((p) => (
-                <option key={p.id} value={p.name}>
+                <option key={p.id} value={p.id}>
                   {p.name}{p.professionality ? ` · ${p.professionality}` : ''}
                 </option>
               ))}
@@ -311,7 +312,7 @@ function SearchPanel({ t, onSearch, loading }) {
                 <option value="" disabled>{s.no_sites}</option>
               )}
               {options.sites.map((st) => (
-                <option key={st.id} value={st.name}>{st.name}</option>
+                <option key={st.id} value={st.id}>{st.name}</option>
               ))}
             </select>
             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">▾</span>

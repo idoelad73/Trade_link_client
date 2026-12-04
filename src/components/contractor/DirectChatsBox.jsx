@@ -55,10 +55,16 @@ export default function DirectChatsBox() {
   // Reload when a chat message arrives or a booking/request changes
   useEffect(load, [load, chatVersion, msgVersion]);
 
+  // The signed-in user comes from the login response, which calls the id `id`
+  // (some older code and the tests call it `_id`). Reading only `_id` asked the
+  // server for the chat of contractor "undefined" — no chat ever opened.
+  const myId = user?._id ?? user?.id ?? null;
+
   const openChat = async (p) => {
     setError('');
+    if (!myId) { setError(t.error); return; }
     try {
-      const chat = await getChatHistory(String(user?._id), p.tradeProId, 'direct');
+      const chat = await getChatHistory(String(myId), p.tradeProId, 'direct');
       setHistory(chat?.messages ?? []);
       setOpenPro(p);
     } catch {
@@ -110,9 +116,12 @@ export default function DirectChatsBox() {
       {openPro && (
         <div className="fixed inset-0 z-50 pointer-events-none">
           {/* Mobile — full screen from the bottom */}
+          {/* key: a different person = a NEW chat panel. Without it the panel kept
+              the previous person's messages under the new person's name. */}
           <div className="sm:hidden absolute inset-0 bg-black/40 backdrop-blur-sm flex flex-col justify-end pointer-events-auto">
             <ChatPanel
-              contractorId={String(user?._id)} tradeProId={openPro.tradeProId} siteId="direct"
+              key={`m-${openPro.tradeProId}`}
+              contractorId={String(myId)} tradeProId={openPro.tradeProId} siteId="direct"
               siteName={`${openPro.fullName} · ${t.directBooking}`} userType="contractor"
               initialMessages={history} uploadFn={uploadChatFile}
               onClose={() => { setOpenPro(null); setHistory([]); load(); }}
@@ -122,7 +131,8 @@ export default function DirectChatsBox() {
           {/* Desktop — floating bottom-right */}
           <div className="hidden sm:block">
             <ChatPanel
-              contractorId={String(user?._id)} tradeProId={openPro.tradeProId} siteId="direct"
+              key={`d-${openPro.tradeProId}`}
+              contractorId={String(myId)} tradeProId={openPro.tradeProId} siteId="direct"
               siteName={`${openPro.fullName} · ${t.directBooking}`} userType="contractor"
               initialMessages={history} uploadFn={uploadChatFile}
               onClose={() => { setOpenPro(null); setHistory([]); load(); }}

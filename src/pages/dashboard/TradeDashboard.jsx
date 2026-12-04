@@ -17,6 +17,10 @@ const content = {
     tabs: { info: 'Trade Info', schedule: 'Schedule', wallet: 'Wallet', receipts: 'Receipts' },
     role:    'Trade Professional',
     logOut:  'Log Out',
+    noPosition: {
+      title: 'We could not find your address on the map',
+      body:  'Contractors cannot see you in their search and Find Jobs will not work until it is found. Open Trade Info, check your address and press Save — or turn on Location Sharing there.',
+    },
     schedule: {
       title: 'Trade Schedule',
       desc:  "Mark the days you're busy — all other days show as available to contractors.",
@@ -39,6 +43,10 @@ const content = {
     tabs: { info: 'Info del Profesional', schedule: 'Calendario', wallet: 'Billetera', receipts: 'Recibos' },
     role:    'Profesional de Oficios',
     logOut:  'Cerrar Sesión',
+    noPosition: {
+      title: 'No pudimos encontrar tu dirección en el mapa',
+      body:  'Los contratistas no te verán en su búsqueda y Buscar Trabajos no funcionará hasta que se encuentre. Abre Info del Profesional, revisa tu dirección y pulsa Guardar — o activa Compartir Ubicación allí.',
+    },
     schedule: {
       title: 'Calendario de Disponibilidad',
       desc:  'Marca los días que estás ocupado — el resto aparecerán como disponibles para los contratistas.',
@@ -81,6 +89,12 @@ function snoozeGradePrompt() {
   } catch {
     // Storage unavailable — the prompt simply reappears next load.
   }
+}
+
+// [0,0] is the placeholder stored when the address could not be found
+function hasNoMapPosition(trade) {
+  const c = trade?.location?.coordinates;
+  return Array.isArray(c) && c.length === 2 && Number(c[0]) === 0 && Number(c[1]) === 0;
 }
 
 export default function TradeDashboard() {
@@ -453,6 +467,14 @@ export default function TradeDashboard() {
       </nav>
 
       <main className="max-w-5xl mx-auto px-3 sm:px-6 py-6 sm:py-10">
+        {/* No map position (the address lookup failed at sign-up): the pro is
+            invisible to contractors and Find Jobs can't work — say so. */}
+        {hasNoMapPosition(tradeData) && (
+          <div role="alert" className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <p className="font-bold">⚠️ {t.noPosition.title}</p>
+            <p className="mt-0.5">{t.noPosition.body}</p>
+          </div>
+        )}
         {activeView === 'schedule' && (
           <div>
             <div className="mb-8">

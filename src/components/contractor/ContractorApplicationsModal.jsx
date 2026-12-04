@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getApplications, approveApplication, approveWorkerOffer, approveReschedule, declineReschedule } from '../../api/contractor.js';
+import { getApplications, getSiteDepositSummary, approveApplication, approveWorkerOffer, approveReschedule, declineReschedule } from '../../api/contractor.js';
 import useUIStore from '../../stores/uiStore.js';
 import { toast } from '../../utils/toast.js';
 import DepositSummaryModal from './DepositSummaryModal.jsx';
@@ -55,6 +55,13 @@ const content = {
 };
 
 // asPage: render as a full page (see pages/dashboard/*Page.jsx) instead of an overlay
+// Items still waiting for the contractor's answer go to the top of each list;
+// otherwise the server's order (newest first) is kept (Array#sort is stable).
+const isPending   = (item) => item?.status === 'pending';
+const pendingFirst = (list = []) => [...list].sort((a, b) => Number(isPending(b)) - Number(isPending(a)));
+// Whole sections: one with something pending is shown before the others
+const sectionOrder = (list = []) => (list.some(isPending) ? 0 : 1);
+
 export default function ContractorApplicationsModal({ onClose, onApproved, asPage = false }) {
   const lang = useUIStore((s) => s.lang);
   const t    = content[lang];
@@ -87,6 +94,18 @@ export default function ContractorApplicationsModal({ onClose, onApproved, asPag
     return () => document.removeEventListener('keydown', h);
   }, [onClose, asPage]);
 
+  // A project trade just got fully booked → ask for its deposit right away
+  // (it used to appear only after going back to the dashboard)
+  const offerProjectDeposit = async (siteId, slotsRemaining) => {
+    if (!siteId || (slotsRemaining ?? 0) > 0) return;
+    try {
+      const summary = await getSiteDepositSummary(siteId);
+      if (summary?.total > 0) setDepositData((open) => open ?? { siteId, ...summary });
+    } catch (err) {
+      console.error('[deposit-after-approve]', err);
+    }
+  };
+
   const handleApprove = async (app) => {
     if (approving) return;
     setApproving(app._id);
@@ -103,6 +122,7 @@ export default function ContractorApplicationsModal({ onClose, onApproved, asPag
       );
       toast.success(t.approvedToast(app.tradePro?.fullName ?? ''));
       onApproved?.();
+      await offerProjectDeposit(siteId, slotsRemaining);
     } catch (err) {
       if (err?.response?.status === 409 && err.response.data?.alreadyAssigned) {
         toast.error(t.alreadyAssigned, { duration: 4000 });
@@ -152,7 +172,8 @@ export default function ContractorApplicationsModal({ onClose, onApproved, asPag
         </div>
 
         {/* Body */}
-        <div className={`${asPage ? '' : 'overflow-y-auto '}px-4 sm:px-8 py-4 sm:py-6 flex-1`}>
+        {/* Sections with something waiting for the contractor come first (CSS order) */}
+        <div className={`${asPage ? '' : 'overflow-y-auto '}px-4 sm:px-8 py-4 sm:py-6 flex-1 flex flex-col gap-5`}>
           {loading ? (
             <div className="flex items-center justify-center py-16">
               <div className="w-8 h-8 border-4 border-amber-200 border-t-amber-500 rounded-full animate-spin" />
@@ -160,8 +181,8 @@ export default function ContractorApplicationsModal({ onClose, onApproved, asPag
           ) : applications.length === 0 && reschedules.length === 0 && workerOffers.length === 0 ? (
             <div className="text-center py-16 text-slate-400">{t.empty}</div>
           ) : (
-            <div className="space-y-4">
-              {applications.map((app) => {
+            <div className="space-y-4" style={{ order: sectionOrder(applications) }}>
+              {pendingFirst(applications).map((app) => {
                 const te = tradeEntry(app);
                 return (
                   <div key={app._id} className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden hover:shadow-md transition-shadow">
@@ -278,14 +299,14 @@ export default function ContractorApplicationsModal({ onClose, onApproved, asPag
 
           {/* ── Worker offers awaiting approval ──────────────────────────── */}
           {workerOffers.length > 0 && (
-            <div className={`${applications.length > 0 ? 'mt-5' : ''} space-y-3`}>
+            <div className="space-y-3" style={{ order: sectionOrder(workerOffers) }}>
               <p className="text-xs font-bold text-orange-500 uppercase tracking-wide px-1">
                 👷 Worker Offers
                 {workerOffers.some((o) => o.status === 'pending')
                   ? ` — ${workerOffers.filter((o) => o.status === 'pending').length} Pending Approval`
                   : ' — All Approved'}
               </p>
-              {workerOffers.map((offer) => {
+              {pendingFirst(workerOffers).map((offer) => {
                 const tradeSlot   = offer.site?.tradesNeeded?.find(
                   (tr) => tr.name?.toLowerCase() === (offer.tradeName || offer.tradePro?.professionality || '').toLowerCase()
                 );
@@ -416,6 +437,8 @@ export default function ContractorApplicationsModal({ onClose, onApproved, asPag
                                   totalHours,
                                 }],
                               });
+                            } else if (!isDirect) {
+                              await offerProjectDeposit(result.siteId, result.slotsRemaining);
                             }
                           } catch (err) {
                             // e.g. the trade pro has no hourly rate yet, or the trade has no job hours —
@@ -443,11 +466,11 @@ export default function ContractorApplicationsModal({ onClose, onApproved, asPag
 
           {/* ── Reschedule requests from trade pros ──────────────────────── */}
           {reschedules.length > 0 && (
-            <div className="mt-5 space-y-3">
+            <div className="space-y-3" style={{ order: sectionOrder(reschedules) }}>
               <p className="text-xs font-bold text-violet-500 uppercase tracking-wide px-1">
                 📅 Reschedule Requests
               </p>
-              {reschedules.map((msg) => {
+              {pendingFirst(reschedules).map((msg) => {
                 // Approved reschedules stay listed as a record, without actions.
                 const isApproved = msg.status === 'approved';
                 return (
@@ -546,9 +569,11 @@ export default function ContractorApplicationsModal({ onClose, onApproved, asPag
       </div>
     </div>
 
-    {/* ── Direct-search deposit modal (shown after worker offer approval) ── */}
+    {/* ── Deposit modal, shown right after an approval that needs one ── */}
     {depositData && (
       <DepositSummaryModal
+        key={String(depositData.messageId || depositData.siteId)}
+        siteId={depositData.siteId}
         messageId={depositData.messageId}
         siteName={depositData.siteName}
         rows={depositData.rows}

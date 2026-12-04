@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import useUIStore from '../../stores/uiStore.js';
 import { getWorkersLeft } from '../../api/contractor.js';
 import useTradeRate from '../../hooks/useTradeRate.js';
+import { formatAddress } from '../../utils/requiredText.js';
 import GradeBadge from '../../components/shared/GradeBadge.jsx';
 import Intro from '../../components/shared/Intro.jsx';
 import Tip from '../../components/shared/Tip.jsx';
@@ -59,6 +60,8 @@ const content = {
 function ProCard({ pro, unit, t, siteName, tradeEntry = {}, typicalRate, slotsLeft, isFull, onOpenCalendar, onOpenProfile }) {
   const busy        = isBusyToday(pro.busyDays);
   const siteBooking = pro.bookings?.find((b) => b.siteName === siteName);
+  // Street is optional at sign-up: a pro with only a ZIP used to show a bare "📍"
+  const proAddress  = formatAddress(pro);
 
   const formatBookingDate = (dateKey) =>
     new Date(dateKey + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -93,7 +96,7 @@ function ProCard({ pro, unit, t, siteName, tradeEntry = {}, typicalRate, slotsLe
             : <Tip text={t.profileTip}><button type="button" onClick={(e) => { e.stopPropagation(); onOpenProfile(); }} className="text-[10px] text-slate-300 italic mt-0.5 hover:text-sky-400 transition">View profile</button></Tip>
           }
           {siteBooking
-            ? <p className="text-xs text-slate-400 truncate">📍 {pro.address}</p>
+            ? (proAddress ? <p className="text-xs text-slate-400 truncate">📍 {proAddress}</p> : null)
             : <p className="text-xs text-slate-300 italic truncate">Address visible after booking</p>
           }
         </div>

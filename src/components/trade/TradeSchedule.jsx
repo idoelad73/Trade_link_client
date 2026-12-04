@@ -107,7 +107,7 @@ const content = {
     within:       'within',
     searching:    'Searching…',
     noJobs:       'No open jobs found in this area for your trade.',
-    noLocation:   'Location not available. Please enable location sharing on your profile.',
+    noLocation:   'We could not find your address on the map. Open Trade Info, check your address and press Save — or turn on Location Sharing there.',
     jobsFound:    (n, trade) => `${n} open job${n !== 1 ? 's' : ''} for ${trade}`,
     budget:       'Budget',
     distance:     'Distance',
@@ -158,7 +158,7 @@ const content = {
     within:       'en',
     searching:    'Buscando…',
     noJobs:       'No hay trabajos disponibles en esta área para tu oficio.',
-    noLocation:   'Ubicación no disponible. Activa la ubicación en tu perfil.',
+    noLocation:   'No pudimos encontrar tu dirección en el mapa. Abre Info del Profesional, revisa tu dirección y pulsa Guardar — o activa Compartir Ubicación allí.',
     jobsFound:    (n, trade) => `${n} trabajo${n !== 1 ? 's' : ''} abierto${n !== 1 ? 's' : ''} para ${trade}`,
     budget:       'Presupuesto',
     distance:     'Distancia',
@@ -246,13 +246,24 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
   // than one entry per date (different sites/contractors, different workers).
   const [messageBookings, setMessageBookings] = useState([]);
 
+  // The busy days the trade pro is editing right now belong to THEM until they
+  // press Save. This reload runs on every live update (e.g. a contractor sends
+  // a request) and used to put the saved days back over unsaved changes — Save
+  // then stored the old list and said "saved".
+  //   busyEditRef.dirty   — there are unsaved changes on screen
+  //   busyEditRef.version — bumped by every change and every save, so an answer
+  //                         that was requested BEFORE one of those is not applied
+  const busyEditRef = useRef({ dirty: false, version: 0 });
+
   const liveVersion = useLiveStore((s) => s.messagesVersion);   // bumps on every message change
   // ── Fetch fresh bookings from server on mount (and on every message change) ──────────────────────────────
   useEffect(() => {
+    const askedAt = busyEditRef.current.version;
     getMe()
       .then((trade) => {
         if (trade?.bookings) setLiveBookings(trade.bookings);
-        if (trade?.busyDays) setBusyDays(new Set(trade.busyDays));
+        const untouched = !busyEditRef.current.dirty && busyEditRef.current.version === askedAt;
+        if (trade?.busyDays && untouched) setBusyDays(new Set(trade.busyDays));
       })
       .catch(() => {/* keep initialBookings as fallback */})
       .finally(() => setBookingsReady(true));
@@ -442,6 +453,7 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
     if (!day) return;
     const key = toDateKey(yr, mo, day);
     setBusyDays((prev) => { const next = new Set(prev); next.has(key) ? next.delete(key) : next.add(key); return next; });
+    busyEditRef.current = { dirty: true, version: busyEditRef.current.version + 1 };
     setDirty(true);
     setSaved(false);
   };
@@ -598,8 +610,13 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
 
   const handleSave = useCallback(async () => {
     setSaving(true);
+    const savedVersion = busyEditRef.current.version;
     try {
       await updateSchedule([...busyDays]);
+      // A day changed again while the save was running → those changes are
+      // still unsaved: keep the Save button, don't claim "saved"
+      if (busyEditRef.current.version !== savedVersion) return;
+      busyEditRef.current = { dirty: false, version: savedVersion + 1 };
       setDirty(false);
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
@@ -912,8 +929,12 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
                         setChatHistory(result?.chat?.messages ?? []);
                         setChatContractorId(String(result?.contractorId ?? ''));
                       } catch (err) {
+                        // Don't open a chat that could not be loaded: without the
+                        // contractor's id every message typed in it was refused by
+                        // the server and silently lost.
                         console.error('Chat load error', err);
-                        setChatHistory([]);
+                        toast.error('Could not open this chat. Please try again.');
+                        return;
                       }
                       setChatOpen(bkKey);
                     };

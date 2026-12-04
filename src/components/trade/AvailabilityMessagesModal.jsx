@@ -204,7 +204,10 @@ export default function AvailabilityMessagesModal({ onClose, onApproved, asPage 
             <div className="text-center py-16 text-slate-400">{t.empty}</div>
           ) : (
             <div className="space-y-4">
-              {messages.map((msg) => {
+              {/* Requests still waiting for the pro's answer first; otherwise newest first */}
+              {[...messages]
+                .sort((a, b) => Number(b.status === 'pending' && b.type !== 'approval') - Number(a.status === 'pending' && a.type !== 'approval'))
+                .map((msg) => {
                 const isApproval   = msg.type === 'approval';
                 const isMyApply    = msg.senderType === 'trade';
                 return (

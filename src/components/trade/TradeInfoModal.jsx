@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
+import { rateInRange } from '../../utils/hourlyRate.js';
+import { isBlank, isZip, isStateCode, formatAddress } from '../../utils/requiredText.js';
 import { getMe, updateMe, updateLocation, updateWorkingHours, addPortfolioPhoto, deletePortfolioPhoto } from '../../api/trade.js';
 import useAuthStore from '../../stores/authStore.js';
 import useUIStore from '../../stores/uiStore.js';
@@ -39,13 +41,17 @@ function TradeInfoTab({ trade, t, onSaved }) {
   const [error,        setError]        = useState('');
   const [locStatus,    setLocStatus]    = useState('');
   const photoInputRef = useRef();
+  const pendingCoords = useRef(null);   // GPS read by the switch, sent only after Save
 
   useEffect(() => {
     if (trade) {
       setForm({
         fullName:        trade.fullName,
         phone:           trade.phone,
-        address:         trade.address,
+        address:         trade.address ?? '',
+        city:            trade.city ?? '',
+        state:           trade.state ?? '',
+        zip:             trade.zip ?? '',
         professionality: trade.professionality,
         employmentType:  trade.employmentType ?? '',
         hourlyRate:      trade.hourlyRate ?? '',
@@ -61,31 +67,58 @@ function TradeInfoTab({ trade, t, onSaved }) {
       setLocStatus('acquiring');
       navigator.geolocation.getCurrentPosition(
         ({ coords }) => {
+          // Nothing is sent yet: the switch is part of the form. The position
+          // used to go to the server right here — Cancel then left the pro
+          // moved on the map while sharing was still off.
+          pendingCoords.current = { lat: coords.latitude, lng: coords.longitude };
           setForm(f => ({ ...f, locationConsent: true }));
           setLocStatus('ok');
-          updateLocation(coords.latitude, coords.longitude).catch(() => {});
         },
         () => { setLocStatus('denied'); setForm(f => ({ ...f, locationConsent: false })); },
         { enableHighAccuracy: false, timeout: 10000 }
       );
     } else {
+      pendingCoords.current = null;
       setForm(f => ({ ...f, locationConsent: false }));
       setLocStatus('');
     }
   };
 
   const handleSave = async () => {
-    setError(''); setSaving(true);
+    setError('');
+    // The field's min/max are not enforced by a button click
+    if (!rateInRange(form.hourlyRate)) { setError(t.rateRange); return; }
+    // Mandatory fields — the same rules as sign-up. Spaces-only is not a value.
+    if (isBlank(form.fullName))      { setError(t.required.name);     return; }
+    if (isBlank(form.phone))         { setError(t.required.phone);    return; }
+    if (!isZip(form.zip))            { setError(t.required.zip);      return; }
+    if (!isStateCode(form.state))    { setError(t.required.state);    return; }
+    if (!form.employmentType)        { setError(t.required.workType); return; }
+    const values = {
+      ...form,
+      fullName: form.fullName.trim(),
+      phone:    form.phone.trim(),
+      address:  String(form.address ?? '').trim(),
+      city:     String(form.city ?? '').trim(),
+      state:    String(form.state ?? '').trim().toUpperCase(),
+    };
+    setSaving(true);
     try {
       let payload;
       if (photoFile) {
         payload = new FormData();
-        Object.entries(form).forEach(([k, v]) => payload.append(k, String(v)));
+        Object.entries(values).forEach(([k, v]) => payload.append(k, String(v)));
         payload.append('photo', photoFile);
       } else {
-        payload = form;
+        payload = values;
       }
       const updated = await updateMe(payload);
+      // Sharing was switched on and is now saved → send the position we got
+      if (form.locationConsent && pendingCoords.current) {
+        const { lat, lng } = pendingCoords.current;
+        updateLocation(lat, lng).catch(() => {});
+      }
+      pendingCoords.current = null;
       setUser({ ...user, fullName: updated.fullName });
       setPhotoFile(null); setPhotoPreview(null);
       setMode('view');
@@ -113,7 +146,7 @@ function TradeInfoTab({ trade, t, onSaved }) {
       <Field label={t.labels.phone}   value={trade.phone} />
       <Field label={t.labels.trade}   value={trade.professionality} />
       <Field label={t.labels.workType} value={t.workTypes[trade.employmentType] ?? '—'} />
-      <Field label={t.labels.address} value={trade.address} />
+      <Field label={t.labels.address} value={formatAddress(trade)} />
       <div>
         <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-0.5">{t.labels.hourlyRate}</p>
         {trade.hourlyRate != null
@@ -186,22 +219,43 @@ function TradeInfoTab({ trade, t, onSaved }) {
 
       <div>
         <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.name}</label>
-        <input className={inputCls} value={form.fullName} onChange={e => setForm(f => ({ ...f, fullName: e.target.value }))} />
+        <input className={inputCls} aria-label={t.labels.name} required value={form.fullName ?? ''} onChange={e => setForm(f => ({ ...f, fullName: e.target.value }))} />
       </div>
       <div>
         <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.phone}</label>
-        <input className={inputCls} value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="+1 (555) 000-0000" />
+        <input className={inputCls} aria-label={t.labels.phone} required value={form.phone ?? ''} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="+1 (555) 000-0000" />
       </div>
       <div>
-        <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.address}</label>
-        <input className={inputCls} value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} />
+        <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">
+          {t.labels.street} <span className="normal-case font-normal text-slate-400">{t.labels.optional}</span>
+        </label>
+        <input className={inputCls} aria-label={t.labels.street} value={form.address ?? ''} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} />
+      </div>
+      {/* City / state / ZIP — sign-up asks for them; they could never be changed here */}
+      <div className="grid grid-cols-6 gap-3">
+        <div className="col-span-3">
+          <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">
+            {t.labels.city} <span className="normal-case font-normal text-slate-400">{t.labels.optional}</span>
+          </label>
+          <input className={inputCls} aria-label={t.labels.city} maxLength={80} value={form.city ?? ''} onChange={e => setForm(f => ({ ...f, city: e.target.value }))} />
+        </div>
+        <div className="col-span-1">
+          <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.state}</label>
+          <input className={`${inputCls} !px-2 text-center uppercase`} aria-label={t.labels.state} maxLength={2} value={form.state ?? ''}
+            onChange={e => setForm(f => ({ ...f, state: e.target.value.toUpperCase() }))} />
+        </div>
+        <div className="col-span-2">
+          <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.zip}</label>
+          <input className={inputCls} aria-label={t.labels.zip} required inputMode="numeric" maxLength={5} value={form.zip ?? ''}
+            onChange={e => setForm(f => ({ ...f, zip: [...e.target.value].filter(c => c >= '0' && c <= '9').join('') }))} />
+        </div>
       </div>
       <div>
         <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.hourlyRate}<InfoTip text={t.tips.rate} /></label>
         <div className="relative">
           <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm pointer-events-none">$</span>
-          <input className={`${inputCls} pl-8`} type="number" min="0" step="0.01" placeholder="0.00"
-            required min="1" max="1000"
+          <input className={`${inputCls} pl-8`} type="number" step="0.01" placeholder="0.00"
+            required min="1" max="1000" aria-label={t.labels.hourlyRate}
             value={form.hourlyRate} onChange={e => setForm(f => ({ ...f, hourlyRate: e.target.value }))} />
         </div>
       </div>
@@ -213,10 +267,12 @@ function TradeInfoTab({ trade, t, onSaved }) {
       </div>
       <div>
         <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">
-          {t.labels.workType} <span className="normal-case font-normal text-slate-400">{t.labels.optional}</span><InfoTip text={t.tips.workType} />
+          {t.labels.workType}<InfoTip text={t.tips.workType} />
         </label>
-        <select className={inputCls} value={form.employmentType} onChange={e => setForm(f => ({ ...f, employmentType: e.target.value }))}>
-          <option value="">{t.labels.workTypeNone}</option>
+        {/* Mandatory, as at sign-up: it can be changed, not cleared. The empty
+            choice only exists for an old account that never picked one. */}
+        <select className={inputCls} aria-label={t.labels.workType} required value={form.employmentType ?? ''} onChange={e => setForm(f => ({ ...f, employmentType: e.target.value }))}>
+          {!form.employmentType && <option value="" disabled>{t.labels.workTypeChoose}</option>}
           {Object.entries(t.workTypes).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       </div>
@@ -235,7 +291,7 @@ function TradeInfoTab({ trade, t, onSaved }) {
           </div>
         </button>
         {locStatus === 'denied' && <p className="mt-1 text-xs text-amber-600">⚠️ Location access denied. Please allow it in your browser settings.</p>}
-        {locStatus === 'ok'     && <p className="mt-1 text-xs text-sky-600">✓ Location acquired and updated.</p>}
+        {locStatus === 'ok'     && <p className="mt-1 text-xs text-sky-600">{t.locPending}</p>}
       </div>
 
       {error && <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-600">{error}</div>}
@@ -247,7 +303,13 @@ function TradeInfoTab({ trade, t, onSaved }) {
           {saving ? t.btn.saving : t.btn.save}
         </button>
         </Tip>
-        <button onClick={() => { setMode('view'); setError(''); }}
+        <button onClick={() => {
+          // Cancel = nothing changed, the location switch included
+          pendingCoords.current = null;
+          setLocStatus('');
+          setForm(f => ({ ...f, locationConsent: trade.locationConsent ?? false }));
+          setMode('view'); setError('');
+        }}
           className="px-6 py-3 rounded-2xl border border-slate-200 text-slate-500 hover:bg-slate-50 font-medium text-sm transition">
           {t.btn.cancel}
         </button>
@@ -282,8 +344,8 @@ function WorkingHoursTab({ trade, t }) {
       await updateWorkingHours(hours);
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
-    } catch {
-      setError('Failed to save. Please try again.');
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Failed to save. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -450,11 +512,21 @@ const content = {
       photoHint: 'Click to change photo', docs: 'Documents', license: 'License',
       insurance: 'Insurance', cv: 'CV', since: 'Member Since', logins: 'Total Logins',
       location: 'Location Sharing', locOn: '📍 Enabled', locOff: 'Disabled',
-      workType: 'Work Type', optional: '(optional)', workTypeNone: 'Not specified',
+      workType: 'Work Type', optional: '(optional)', workTypeNone: 'Not specified', workTypeChoose: 'Choose your work type…',
+      street: 'Street Address', city: 'City', state: 'State', zip: 'ZIP Code',
+    },
+    required: {
+      name: 'Please enter your full name.',
+      phone: 'Please enter your phone number.',
+      zip: 'Please enter a 5-digit ZIP code.',
+      state: 'State must be a 2-letter code, for example NY.',
+      workType: 'Please choose your work type.',
     },
     workTypes: { self_employed: 'Self-employed', subcontractor: 'Subcontractor' },
     btn: { update: 'Update Details', close: 'Close', save: 'Save Changes', saving: 'Saving…', cancel: 'Cancel' },
     error: 'Update failed. Please try again.',
+    rateRange: 'Your hourly rate must be between $1 and $1,000 (dollars and cents).',
+    locPending: '✓ Location found. Press Save to turn sharing on.',
     intro: 'Keep your profile, weekly working hours and work photos up to date — contractors see them when choosing who to hire.',
     introView: 'This is the profile contractors see; press Update Details to change anything.',
     introEdit: 'Change the fields you need, then press Save Changes.',
@@ -483,11 +555,21 @@ const content = {
       photoHint: 'Clic para cambiar foto', docs: 'Documentos', license: 'Licencia',
       insurance: 'Seguro', cv: 'CV', since: 'Miembro Desde', logins: 'Inicios de Sesión',
       location: 'Compartir Ubicación', locOn: '📍 Activado', locOff: 'Desactivado',
-      workType: 'Tipo de Trabajo', optional: '(opcional)', workTypeNone: 'Sin especificar',
+      workType: 'Tipo de Trabajo', optional: '(opcional)', workTypeNone: 'Sin especificar', workTypeChoose: 'Elige tu tipo de trabajo…',
+      street: 'Dirección (calle)', city: 'Ciudad', state: 'Estado', zip: 'Código Postal',
+    },
+    required: {
+      name: 'Ingresa tu nombre completo.',
+      phone: 'Ingresa tu número de teléfono.',
+      zip: 'Ingresa un código postal de 5 dígitos.',
+      state: 'El estado debe ser un código de 2 letras, por ejemplo NY.',
+      workType: 'Elige tu tipo de trabajo.',
     },
     workTypes: { self_employed: 'Independiente', subcontractor: 'Subcontratista' },
     btn: { update: 'Actualizar Detalles', close: 'Cerrar', save: 'Guardar Cambios', saving: 'Guardando…', cancel: 'Cancelar' },
     error: 'Error al actualizar. Inténtalo de nuevo.',
+    rateRange: 'Tu tarifa por hora debe estar entre $1 y $1,000 (dólares y centavos).',
+    locPending: '✓ Ubicación encontrada. Pulsa Guardar para activar el uso compartido.',
     intro: 'Mantén al día tu perfil, tu horario semanal y las fotos de tu trabajo — los contratistas los ven al elegir a quién contratar.',
     introView: 'Este es el perfil que ven los contratistas; presiona Actualizar Detalles para cambiar algo.',
     introEdit: 'Cambia los campos que necesites y luego presiona Guardar Cambios.',

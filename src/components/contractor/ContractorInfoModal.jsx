@@ -3,6 +3,7 @@ import { getMe, updateMe } from '../../api/contractor.js';
 import useAuthStore from '../../stores/authStore.js';
 import useUIStore from '../../stores/uiStore.js';
 import { CONTRACTOR_EXPERTISE } from '../../constants/trades.js';
+import { isBlank } from '../../utils/requiredText.js';
 import Intro from '../shared/Intro.jsx';
 import Tip, { InfoTip } from '../shared/Tip.jsx';
 
@@ -23,6 +24,12 @@ const content = {
     },
     btn: { update: 'Update Details', close: 'Close', save: 'Save Changes', saving: 'Saving…', cancel: 'Cancel' },
     error: 'Update failed. Please try again.',
+    required: {
+      company:   'Please enter your company name.',
+      phone:     'Please enter your phone number.',
+      address:   'Please enter your office address.',
+      expertise: 'Please select at least one area of expertise.',
+    },
     introView:    'Your company details as trade pros see them — click Update Details to change them.',
     introEdit:    'Edit your company name, phone, address and expertise, then save.',
     updateTip:    'Opens the form to edit your company details.',
@@ -45,6 +52,12 @@ const content = {
     },
     btn: { update: 'Actualizar Detalles', close: 'Cerrar', save: 'Guardar Cambios', saving: 'Guardando…', cancel: 'Cancelar' },
     error: 'Error al actualizar. Inténtalo de nuevo.',
+    required: {
+      company:   'Ingresa el nombre de tu empresa.',
+      phone:     'Ingresa tu número de teléfono.',
+      address:   'Ingresa la dirección de tu oficina.',
+      expertise: 'Selecciona al menos un área de especialidad.',
+    },
     introView:    'Los datos de tu empresa tal como los ven los profesionales: haz clic en Actualizar Detalles para cambiarlos.',
     introEdit:    'Edita el nombre de tu empresa, teléfono, dirección y especialidades, y luego guarda.',
     updateTip:    'Abre el formulario para editar los datos de tu empresa.',
@@ -99,14 +112,25 @@ export default function ContractorInfoModal({ onClose }) {
 
   const handleSave = async () => {
     setError('');
+    // Mandatory fields — the same rules as sign-up. Spaces-only is not a value.
+    if (isBlank(form.companyName)) { setError(t.required.company);   return; }
+    if (isBlank(form.phone))       { setError(t.required.phone);     return; }
+    if (isBlank(form.address))     { setError(t.required.address);   return; }
+    if (expertise.length === 0)    { setError(t.required.expertise); return; }
     setSaving(true);
     try {
-      const updated = await updateMe({ ...form, expertise: JSON.stringify(expertise) });
+      const updated = await updateMe({
+        companyName: form.companyName.trim(),
+        phone:       form.phone.trim(),
+        address:     form.address.trim(),
+        expertise:   JSON.stringify(expertise),
+      });
       setContractor(updated);
+      setForm({ companyName: updated.companyName, phone: updated.phone, address: updated.address });
       setUser({ ...user, companyName: updated.companyName });
       setMode('view');
-    } catch {
-      setError(t.error);
+    } catch (err) {
+      setError(err?.response?.data?.message || t.error);
     } finally {
       setSaving(false);
     }
@@ -159,15 +183,15 @@ export default function ContractorInfoModal({ onClose }) {
             <div className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.company}</label>
-                <input className={inputCls} value={form.companyName} onChange={(e) => setForm((f) => ({ ...f, companyName: e.target.value }))} />
+                <input className={inputCls} aria-label={t.labels.company} required value={form.companyName ?? ''} onChange={(e) => setForm((f) => ({ ...f, companyName: e.target.value }))} />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.phone}</label>
-                <input className={inputCls} value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} placeholder="+1 (555) 000-0000" />
+                <input className={inputCls} aria-label={t.labels.phone} required value={form.phone ?? ''} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} placeholder="+1 (555) 000-0000" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.address}</label>
-                <input className={inputCls} value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} />
+                <input className={inputCls} aria-label={t.labels.address} required value={form.address ?? ''} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.expertise}<InfoTip text={t.expertiseTip} /></label>

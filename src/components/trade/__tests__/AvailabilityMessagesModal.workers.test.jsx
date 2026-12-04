@@ -94,6 +94,9 @@ describe('Availability request — how many workers the trade pro can send', () 
     expect(count()).toHaveValue(3);
     expect(screen.getByText(/3 workers needed/)).toBeInTheDocument();
     expect(screen.getByText(/6h per worker/)).toBeInTheDocument();    // hours of the request
+    // O16 — a request without a project has a label and its hours (the line used to be blank)
+    expect(screen.getAllByText(/Direct request/).length).toBeGreaterThanOrEqual(2);   // the card and the popup
+    expect(screen.getAllByText(/6h each/).length).toBeGreaterThanOrEqual(1);
     await plus(user);
     expect(count()).toHaveValue(3);
 
@@ -128,5 +131,21 @@ describe('Availability request — how many workers the trade pro can send', () 
     await confirm(user);
     expect(screen.getByText('Minimum 1 worker required')).toBeInTheDocument();
     expect(approveMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe('AvailabilityMessagesModal — pending requests first', () => {
+  it('lists requests waiting for an answer above approved ones', async () => {
+    getMessages.mockResolvedValue([
+      { ...base, _id: 'old', status: 'approved', requestedDate: '2026-12-02', site: null, tradeNeeded: 'Painter', contractor: { _id: 'c1', companyName: 'Approved Co' } },
+      { ...base, _id: 'new', status: 'pending',  requestedDate: '2026-12-04', site: null, tradeNeeded: 'Painter', contractor: { _id: 'c2', companyName: 'Pending Co' } },
+    ]);
+    signInAsTrade();
+    setLang('en');
+    renderWithProviders(<AvailabilityMessagesModal onClose={vi.fn()} onApproved={vi.fn()} />);
+
+    await screen.findAllByText(/Pending Co/);
+    const html = document.body.innerHTML;
+    expect(html.indexOf('Pending Co')).toBeLessThan(html.indexOf('Approved Co'));
   });
 });

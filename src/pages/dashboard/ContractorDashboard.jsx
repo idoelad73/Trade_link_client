@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import useAuthStore from '../../stores/authStore.js';
@@ -772,6 +772,9 @@ export default function ContractorDashboard() {
   const [selection,            setSelection]            = useState(null);
   const [applicationsCount,    setApplicationsCount]    = useState(0);
   const [depositData,          setDepositData]          = useState(null); // { siteId, siteName, rows, total }
+  // Deposit popups the contractor closed without paying: project id → the amount shown
+  const dismissedDepositsRef = useRef(new Map());
+  const paidDepositRef       = useRef(null);   // "project id:amount" of the deposit just paid
   const [pendingDeposits,      setPendingDeposits]      = useState([]);   // approved-but-unpaid deposits (stuck flow)
   const [needsHours,           setNeedsHours]           = useState([]);   // approved bookings with no deposit amount: the trade has no job hours
   const [pendingPayments,      setPendingPayments]      = useState(0);
@@ -815,30 +818,41 @@ export default function ContractorDashboard() {
       .catch(() => Swal.fire({ icon: 'error', text: t.needsHours.failed, customClass: { popup: 'rounded-3xl' } }));
   };
 
-  const checkAndShowDeposit = (normalized) => {
+  // Opens the deposit popup for a project that is booked but has no deposit yet.
+  //
+  // Two rules protect a contractor who is in the middle of paying:
+  //  1. A popup that is already open is NEVER replaced. This check also runs on
+  //     every live update, and it used to re-point the open popup at another
+  //     project while the card form still belonged to the first one — the hold
+  //     was placed for one booking and reported for the other.
+  //  2. `auto` (a live update): a popup the contractor closed is not opened
+  //     again for the same amount. It used to come back on every live update.
+  //     The "waiting on a deposit" banner still offers it.
+  const checkAndShowDeposit = async (normalized, { auto = false } = {}) => {
     console.log('[deposit-check] checking', normalized.length, 'sites for fully-booked trades');
     // workers_no is the FIXED TOTAL needed and is never decremented — `assigned` is the
     // server-derived flag that flips true once committed workers reach that total, so
     // it's the correct "fully booked, ready for deposit" signal (not workers_no === 0).
-    const site = normalized.find((s) =>
+    const candidates = normalized.filter((s) =>
       s.tradesNeeded?.some((t) => t.assigned === true && !t.depositHeld)
     );
-    console.log('[deposit-check] site needing deposit:', site?._id, site?.name ?? 'none');
-    if (!site) return;
-    getSiteDepositSummary(site._id)
-      .then((summary) => {
-        console.log('[deposit-check] summary:', JSON.stringify(summary));
-        if (summary.total > 0) {
-          console.log('[deposit-check] ✅ showing modal, total=$' + summary.total);
-          setDepositData({ siteId: site._id, ...summary });
-        } else {
-          console.log('[deposit-check] ❌ total=0 or alreadyPaid, modal skipped');
-        }
-      })
-      .catch((err) => console.error('[deposit-check] error:', err));
+    for (const site of candidates) {
+      let summary;
+      try {
+        summary = await getSiteDepositSummary(site._id);
+      } catch (err) {
+        console.error('[deposit-check] error:', err);
+        continue;
+      }
+      if (!(summary?.total > 0)) continue;
+      if (auto && dismissedDepositsRef.current.get(String(site._id)) === summary.total) continue;
+      console.log('[deposit-check] ✅ showing modal, total=$' + summary.total);
+      setDepositData((open) => open ?? { siteId: site._id, ...summary });
+      return;
+    }
   };
 
-  const refreshSites = () =>
+  const refreshSites = ({ auto = false } = {}) =>
     getSites().then((loaded) => {
       const normalized = loaded.map((s) => ({
         ...s,
@@ -853,7 +867,7 @@ export default function ContractorDashboard() {
         }))
       );
       setSites(normalized);
-      checkAndShowDeposit(normalized);
+      checkAndShowDeposit(normalized, { auto });
     }).catch(console.error);
 
   const liveVersion = useLiveStore((s) => s.messagesVersion);   // bumps on every message change
@@ -865,7 +879,7 @@ export default function ContractorDashboard() {
     refreshApplicationCount();
     refreshPaymentCount();
     refreshPendingDeposits();
-    refreshSites();
+    refreshSites({ auto: true });
   }, [liveVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSelectTrade = (siteId, trade) => {
@@ -1446,14 +1460,26 @@ export default function ContractorDashboard() {
 
       {depositData && (
         <DepositSummaryModal
+          // One popup per booking: its card form can never be carried over to another one
+          key={String(depositData.messageId || depositData.siteId)}
           siteId={depositData.siteId}
           messageId={depositData.messageId}
           siteName={depositData.siteName}
           rows={depositData.rows}
           total={depositData.total}
-          onClose={() => { console.log('[deposit-modal] closed (cancel)'); setDepositData(null); }}
+          onClose={() => {
+            console.log('[deposit-modal] closed');
+            // Closed without paying → a live update must not open it again.
+            // (The payment form also calls onClose right after a success.)
+            const paid = paidDepositRef.current === `${depositData.siteId}:${depositData.total}`;
+            paidDepositRef.current = null;   // used once — a later deposit of the same amount is a new one
+            if (depositData.siteId && !paid) dismissedDepositsRef.current.set(String(depositData.siteId), depositData.total);
+            setDepositData(null);
+          }}
           onSuccess={() => {
             console.log('[deposit-modal] onSuccess fired — clearing modal and refreshing sites');
+            paidDepositRef.current = `${depositData.siteId}:${depositData.total}`;
+            if (depositData.siteId) dismissedDepositsRef.current.delete(String(depositData.siteId));
             setDepositData(null);
             refreshPendingDeposits();
             refreshSites().then(() => console.log('[deposit-modal] refreshSites done — trade card should now be green'));

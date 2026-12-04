@@ -19,9 +19,18 @@ export default function ForgotPasswordPage() {
     try {
       await forgotPassword({ email: email.trim() });
       setSubmitted(true);
-    } catch {
-      // Generic — never reveal server errors to avoid email enumeration
-      setSubmitted(true);
+    } catch (err) {
+      // "Check your email" used to be shown here too — after a refused request
+      // (too many tries) or a failed send, when no email was on its way. The
+      // messages below say nothing about whether the address has an account.
+      const status = err?.response?.status;
+      if (status === 429) {
+        setError(err.response?.data?.message || 'Too many requests. Please wait a while and try again.');
+      } else if (status === 400) {
+        setError(err.response?.data?.message || 'Please enter a valid email address.');
+      } else {
+        setError('We could not send the reset link right now. Nothing was sent — please try again in a few minutes.');
+      }
     } finally {
       setLoading(false);
     }

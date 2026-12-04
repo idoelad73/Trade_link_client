@@ -293,3 +293,23 @@ describe('TradeWalletPage', () => {
     expect(await dialog.findByText(/still clearing/i)).toBeInTheDocument();
   });
 });
+
+describe('TradeWalletPage — payout sent back by the bank', () => {
+  it('explains why, and offers to change the bank account', async () => {
+    walletWith({
+      ...WALLET,
+      bank: { last4: '1116', bankName: 'STRIPE TEST BANK', status: 'errored' },
+      payouts: [{ id: 'po_bad', amount: 9249, status: 'failed', created: '2026-12-04T10:16:00Z', arrivalDate: '2026-12-04', failureCode: 'no_account', failureMessage: 'x' }],
+    });
+    const { findByRole, getAllByText, queryByText } = renderWithProviders(<TradeWalletPage />);
+
+    const alert = await findByRole('alert');
+    expect(alert.textContent).toMatch(/sent back by the bank/i);
+    expect(alert.textContent).toMatch(/could not find this account/i);
+    expect(getAllByText(/money went back to your wallet/i).length).toBeGreaterThan(0);
+    expect(queryByText(/Arrives/)).toBeNull();                         // a failed payout never arrives
+
+    fireEvent.click(await findByRole('button', { name: /change bank account/i }));
+    expect(await findByRole('dialog')).toBeInTheDocument();            // the payout window opens
+  });
+});

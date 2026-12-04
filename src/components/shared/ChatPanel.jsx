@@ -1,8 +1,23 @@
 import { useState, useEffect, useRef } from 'react';
 import { getSocket } from '../../api/socket.js';
-import { uploadChatFile as defaultUpload } from '../../api/contractor.js';
+import { uploadChatFile as defaultUpload, getChatHistory } from '../../api/contractor.js';
+import useAuthStore from '../../stores/authStore.js';
 import Tip from './Tip.jsx';
 import Intro from './Intro.jsx';
+
+// The browser has ONE socket for the whole session and it can be in several
+// chat rooms, so every live message (and error) says which chat it is for.
+// Anything addressed to another chat is ignored here — it used to be added to
+// whichever chat was open. (A packet with no address is accepted, so an older
+// server still works.)
+const isForChat = (packet, key) =>
+  packet?.contractorId == null || (
+    String(packet.contractorId) === key.contractorId &&
+    String(packet.tradeProId)   === key.tradeProId &&
+    String(packet.siteId)       === key.siteId
+  );
+
+const sameId = (a, b) => a?._id != null && b?._id != null && String(a._id) === String(b._id);
 
 /**
  * ChatPanel — real-time WebSocket chat with file/image/doc attachment.
@@ -38,36 +53,90 @@ export default function ChatPanel({
   const [connected,  setConnected]  = useState(false);
   const [uploading,  setUploading]  = useState(false);
   const [previewFile, setPreviewFile] = useState(null); // { file, localUrl, type }
+  const [chatError,  setChatError]  = useState('');     // the server refused a message / the chat
+  const lastSentRef  = useRef('');                      // text of the last message sent, until it is confirmed
+  const firstJoinRef = useRef(true);                    // the very first join uses initialMessages as they are
+
+  // The shared socket is replaced when the login token is refreshed (about
+  // every 2 hours). The chat must move to the new socket with it — it used to
+  // stay on the old, closed one: "Connecting…" forever and Send disabled.
+  const token = useAuthStore((s) => s.token);
 
   useEffect(() => {
     const socket = getSocket();
     socketRef.current = socket;
+    const key = { contractorId: String(contractorId), tradeProId: String(tradeProId), siteId: String(siteId) };
+    const chatId = `${key.contractorId}:${key.tradeProId}:${key.siteId}`;
+    let active = true;
 
-    const onConnect    = () => setConnected(true);
+    // Messages may have been missed while offline, on the old socket, or when
+    // the panel was pointed at another chat → read the conversation again.
+    // Live messages that arrived meanwhile are kept.
+    const reload = () => getChatHistory(key.contractorId, key.tradeProId, key.siteId)
+      .then((chat) => {
+        if (!active || !Array.isArray(chat?.messages)) return;
+        setMessages((prev) => [
+          ...chat.messages,
+          ...prev.filter((m) => m.__chat === chatId && !chat.messages.some((s) => sameId(s, m))),
+        ]);
+      })
+      .catch(() => { /* keep what is on screen */ });
+
+    // The server forgets the rooms of a socket when the connection drops, so
+    // the chat is joined again on EVERY connect — it used to be joined once,
+    // and after a network drop the chat said "Live" but received nothing.
+    const join = () => {
+      socket.emit('join_chat', key);
+      if (!firstJoinRef.current) reload();
+      firstJoinRef.current = false;
+    };
+
+    const onConnect    = () => { setConnected(true); join(); };
     const onDisconnect = () => setConnected(false);
-    const onMessage    = (msg) => setMessages(prev => [...prev, msg]);
+    const onMessage    = (msg) => {
+      if (!isForChat(msg, key)) return;
+      if (msg.sender === userType && msg.text === lastSentRef.current) lastSentRef.current = '';
+      // __chat marks a message that arrived live for this chat (kept across a reload)
+      setMessages((prev) => (prev.some((m) => sameId(m, msg)) ? prev : [...prev, { ...msg, __chat: chatId }]));
+    };
+    // The server refused (no access, could not save…) — say so and give the
+    // typed text back. The message used to just disappear.
+    const onError = (err) => {
+      if (!isForChat(err, key)) return;
+      setChatError(err?.message || 'Your message was not sent. Please try again.');
+      const unsent = lastSentRef.current;
+      lastSentRef.current = '';
+      if (unsent) setText((current) => current || unsent);
+    };
 
     socket.on('connect',     onConnect);
     socket.on('disconnect',  onDisconnect);
     socket.on('new_message', onMessage);
+    socket.on('chat_error',  onError);
 
-    socket.emit('join_chat', { contractorId, tradeProId, siteId });
-    if (socket.connected) setConnected(true);
+    if (socket.connected) { setConnected(true); join(); }
+    else setConnected(false);
 
     return () => {
+      active = false;
       socket.off('connect',     onConnect);
       socket.off('disconnect',  onDisconnect);
       socket.off('new_message', onMessage);
+      socket.off('chat_error',  onError);
+      // Closed → stop receiving this chat's messages on the shared socket
+      if (socket.connected) socket.emit('leave_chat', key);
     };
-  }, [contractorId, tradeProId, siteId]);
+  }, [contractorId, tradeProId, siteId, token]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' });
   }, [messages]);
 
   const sendText = () => {
     const trimmed = text.trim();
     if (!trimmed || !socketRef.current || !connected) return;
+    lastSentRef.current = trimmed;
+    setChatError('');
     socketRef.current.emit('send_message', { contractorId, tradeProId, siteId, text: trimmed });
     setText('');
   };
@@ -200,6 +269,13 @@ export default function ChatPanel({
           <span className="flex-1 text-[10px] text-slate-600 truncate">{previewFile.file.name}</span>
           <button onClick={() => setPreviewFile(null)} className="text-slate-400 hover:text-red-400 text-sm transition">×</button>
         </div>
+      )}
+
+      {/* The server refused the last message / this chat */}
+      {chatError && (
+        <p role="alert" className="px-3 py-1.5 border-t border-red-100 bg-red-50 text-[11px] font-semibold text-red-600 flex-shrink-0">
+          ⚠️ {chatError}
+        </p>
       )}
 
       {/* Input bar */}

@@ -9,13 +9,19 @@ export const getScheduleBookings = ()       => api.get('/trade/schedule-bookings
 export const approveMessage  = (id, workersOffered) => api.patch(`/trade/messages/${id}/approve`, { workersOffered }).then(r => r.data);
 // minGrade: minimum contractor rating (1–5). Omitted when 0 / null = any rating.
 // siteType: 'residential' | 'commercial'. Omitted when null = any project type.
+// Both calls below send the user's own calendar day ("today" in the browser's
+// time zone): the server decides with it whether a job's date has passed, so
+// it agrees with the calendar the user is looking at.
+export const localToday = (d = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 export const findJobs        = (distance, unit, minGrade = null, siteType = null) => {
-  const params = new URLSearchParams({ distance, unit });
+  const params = new URLSearchParams({ distance, unit, today: localToday() });
   if (minGrade) params.set('minGrade', minGrade);
   if (siteType) params.set('siteType', siteType);
   return api.get(`/trade/find-jobs?${params.toString()}`).then(r => r.data);
 };
-export const applyToJob       = (siteId, lang, date, workers_no = 1) => api.post(`/trade/jobs/${siteId}/apply`, { lang, date, workers_no }).then(r => r.data);
+export const applyToJob       = (siteId, lang, date, workers_no = 1) => api.post(`/trade/jobs/${siteId}/apply`, { lang, date, workers_no, today: localToday() }).then(r => r.data);
 export const requestReschedule = (siteId, newDate)   => api.post('/trade/reschedule', { siteId, newDate }).then(r => r.data);
 export const removeBooking     = (siteId)            => api.delete('/trade/bookings', { data: { siteId } }).then(r => r.data);
 export const getTradeChatBySite = (siteId) => api.get(`/chat/trade/${siteId}`).then(r => r.data);
