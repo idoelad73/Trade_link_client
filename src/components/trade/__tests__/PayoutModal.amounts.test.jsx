@@ -46,11 +46,27 @@ describe('N26 — the payout popup shows what will really be paid', () => {
   it('nothing available, $260 being collected → no "Pay out $…" promise; the button checks again', () => {
     open(wallet({ available: 0, onHold: 260 }));
 
-    expect(dialog().getByText('Not available to pay out yet')).toBeInTheDocument();
-    expect(amount()).toBe('$260.00');
+    // The big number is what goes out now; the $260 is only mentioned, small
+    expect(dialog().getByText('To pay out now')).toBeInTheDocument();
+    expect(amount()).toBe('$0.00');
+    expect(dialog().getByTestId('payout-not-yet')).toHaveTextContent('$260.00 still being collected');
     expect(dialog().queryByRole('button', { name: /pay out \$/i })).not.toBeInTheDocument();
     expect(dialog().getByRole('button', { name: 'Check again' })).toBeInTheDocument();
     expect(dialog().getByText(/still being collected and cannot be sent to your bank yet/i)).toBeInTheDocument();
+  });
+
+  it('first payout asks for the bank; once saved, later payouts only confirm', () => {
+    open(wallet({ available: 360, bank: null }));
+    expect(dialog().getAllByRole('textbox')).toHaveLength(2);                 // routing + account
+    expect(dialog().getByLabelText(/tradelink password/i)).toBeInTheDocument();
+  });
+
+  it('with a saved bank: no routing / account / password fields', () => {
+    open(wallet({ available: 360 }));
+    expect(dialog().queryAllByRole('textbox')).toHaveLength(0);
+    expect(dialog().queryByLabelText(/tradelink password/i)).not.toBeInTheDocument();
+    expect(dialog().getByText(/6789/)).toBeInTheDocument();
+    expect(dialog().getByRole('button', { name: 'Pay out $360.00' })).toBeInTheDocument();
   });
 
   it('nothing available and no bank yet → the button saves the bank', () => {
@@ -60,7 +76,7 @@ describe('N26 — the payout popup shows what will really be paid', () => {
 
   it('unknown balance (provider unreachable) is not shown as money', () => {
     open(wallet({ available: null, onHold: 260 }));
-    expect(amount()).toBe('$260.00');
+    expect(amount()).toBe('$0.00');
     expect(dialog().queryByRole('button', { name: /pay out \$/i })).not.toBeInTheDocument();
   });
 

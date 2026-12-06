@@ -1,9 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, fireEvent, within, act } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../../test/server.js';
 import { API } from '../../../test/mocks/handlers.js';
 import { renderWithProviders, signInAsContractor } from '../../../test/utils.jsx';
+import useLiveStore from '../../../stores/liveStore.js';
 
 /**
  * getApplications returns approved worker offers and reschedules as well as
@@ -22,6 +23,9 @@ vi.mock('../../../components/contractor/DepositSummaryModal.jsx',         () => 
 vi.mock('../../../components/contractor/TradeGradesListModal.jsx',        () => ({ default: () => null }));
 vi.mock('../../../components/contractor/SiteMessagesModal.jsx',           () => ({ default: () => null }));
 vi.mock('../../../components/shared/RateCommentModal.jsx',                () => ({ default: () => null }));
+
+const navigateTo = vi.fn();
+vi.mock('react-router-dom', async (orig) => ({ ...(await orig()), useNavigate: () => navigateTo }));
 
 const { default: ContractorDashboard } = await import('../ContractorDashboard.jsx');
 
@@ -75,5 +79,57 @@ describe('ContractorDashboard — applications badge', () => {
   it('uses the singular when exactly one item is outstanding', async () => {
     mountWith({ workerOffers: [offer('pending'), offer('approved')] });
     await waitFor(() => expect(screen.getByText('1 app')).toBeInTheDocument());
+  });
+});
+
+describe('ContractorDashboard — direct chats', () => {
+  it('are reached from a 💬 icon in the top bar, not shown on the dashboard', async () => {
+    mountWith({});
+    const icon = await screen.findByRole('button', { name: 'Direct Chats' });
+    expect(screen.queryByText(/Direct chats/)).not.toBeInTheDocument();
+    fireEvent.click(icon);
+    expect(navigateTo).toHaveBeenCalledWith('/dashboard/contractor/direct-chats');
+  });
+});
+
+// D1 — nothing showed that a trade pro had written in a direct chat: the 💬
+// icon had no number, and the box with the last message left the dashboard.
+describe('ContractorDashboard — unread direct messages on the 💬 icon', () => {
+  const unreadIs = (count) => server.use(http.get(`${API}/chat/direct/unread`, () => HttpResponse.json({ count: count(), chats: 1 })));
+
+  it('shows how many direct messages are unread', async () => {
+    unreadIs(() => 3);
+    mountWith({});
+    const icon = await screen.findByRole('button', { name: 'Direct Chats' });
+    await waitFor(() => expect(within(icon).getByTestId('direct-chats-badge')).toHaveTextContent('3'));
+  });
+
+  it('shows no number when everything is read', async () => {
+    unreadIs(() => 0);
+    mountWith({});
+    await waitFor(() => expect(screen.getAllByText('Acme Builders').length).toBeGreaterThan(0));
+    expect(screen.queryByTestId('direct-chats-badge')).not.toBeInTheDocument();
+  });
+
+  it('caps a very large number at 99+', async () => {
+    unreadIs(() => 250);
+    mountWith({});
+    expect(await screen.findByTestId('direct-chats-badge')).toHaveTextContent('99+');
+  });
+
+  it('updates by itself when a chat message arrives, and clears when the chat is read', async () => {
+    let count = 0;
+    unreadIs(() => count);
+    mountWith({});
+    await waitFor(() => expect(screen.getAllByText('Acme Builders').length).toBeGreaterThan(0));
+    expect(screen.queryByTestId('direct-chats-badge')).not.toBeInTheDocument();
+
+    count = 2;
+    act(() => useLiveStore.getState().bumpChat());          // the server says: a chat changed
+    expect(await screen.findByTestId('direct-chats-badge', {}, { timeout: 3000 })).toHaveTextContent('2');
+
+    count = 0;
+    act(() => useLiveStore.getState().bumpChat());          // … and now: it was read
+    await waitFor(() => expect(screen.queryByTestId('direct-chats-badge')).not.toBeInTheDocument(), { timeout: 3000 });
   });
 });

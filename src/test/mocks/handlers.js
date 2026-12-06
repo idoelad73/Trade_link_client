@@ -13,6 +13,9 @@ export const API = 'http://localhost:3000/api';
  * of the state under test.
  */
 export const handlers = [
+  // ── Chat (both dashboards ask for the 💬 badge on mount) ───────────────────────
+  http.get(`${API}/chat/direct/unread`, () => HttpResponse.json({ count: 0, chats: 0 })),
+
   // ── Trade ───────────────────────────────────────────────────────────────────
   http.get(`${API}/trade/me`, () => HttpResponse.json({
     trade: {

@@ -9,6 +9,9 @@ const useLiveStore = create((set) => ({
   // A chat message was sent to one of this user's chats (open or not)
   chatVersion: 0,
   bumpChat: () => set((s) => ({ chatVersion: s.chatVersion + 1 })),
+  // The trade pro's wallet balance changed (money cleared at Stripe)
+  walletVersion: 0,
+  bumpWallet: () => set((s) => ({ walletVersion: s.walletVersion + 1 })),
 }));
 
 export default useLiveStore;

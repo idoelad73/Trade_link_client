@@ -139,29 +139,25 @@ describe('TradeWalletPage', () => {
     expect(dialog.queryByText(/on its way/i)).toBeNull();
   });
 
-  it('while money is only clearing, Payout opens and saves the bank, then explains the wait', async () => {
+  it('while money is only clearing, Payout is off and says when the money clears', async () => {
     walletWith({ ...WALLET, available: 0, onHold: 0, pending: 19, jobs: [{ ...WALLET.jobs[0], project: null }] });
-    server.use(http.post(`${API}/trade/wallet/payout`, () => HttpResponse.json({
-      payout: null, bankSaved: true, clearing: 19, bank: { last4: '6789' },
-      message: 'Your $19.00 is still clearing at Stripe.',
-    })));
-
-    const { findByRole, getByRole, getAllByText } = renderWithProviders(<TradeWalletPage />);
-    const payoutBtn = await findByRole('button', { name: /payout/i });
-    expect(payoutBtn).toBeEnabled();
+    const { findByRole, getAllByText, getByTestId } = renderWithProviders(<TradeWalletPage />);
+    expect(await findByRole('button', { name: /payout/i })).toBeDisabled();
     expect(getAllByText('Direct booking').length).toBeGreaterThan(0);   // job without a project
-    fireEvent.click(payoutBtn);
+    expect(getByTestId('wallet-clears-in')).toHaveTextContent('$19.00 clears in about 2 business days');
+  });
 
-    const dialog = within(getByRole('dialog'));
-    expect(dialog.getByText(/still clearing at stripe/i)).toBeInTheDocument();
-    const [routing, account] = dialog.getAllByRole('textbox');
-    fireEvent.change(routing, { target: { value: '110000000' } });
-    fireEvent.change(account, { target: { value: '000123456789' } });
-    fireEvent.change(dialog.getByLabelText(/tradelink password/i), { target: { value: 'Passw0rd!' } });
-    fireEvent.click(dialog.getByRole('button', { name: /save bank account/i }));
+  it('money only being collected → Payout is off too', async () => {
+    walletWith({ ...WALLET, available: 0, onHold: 260, pending: 0 });
+    const { findByRole } = renderWithProviders(<TradeWalletPage />);
+    expect(await findByRole('button', { name: /payout/i })).toBeDisabled();
+  });
 
-    expect(await dialog.findByText(/bank account saved/i)).toBeInTheDocument();
-    expect(dialog.getByText(/••6789 is saved/)).toBeInTheDocument();
+  it('bank saved and money only clearing → Payout is off, with when the money clears', async () => {
+    walletWith({ ...WALLET, available: 0, onHold: 0, pending: 142.4, bank: { last4: '6789', bankName: 'STRIPE TEST BANK' } });
+    const { findByRole, getByTestId } = renderWithProviders(<TradeWalletPage />);
+    expect(await findByRole('button', { name: /payout/i })).toBeDisabled();
+    expect(getByTestId('wallet-clears-in')).toHaveTextContent('$142.40 clears in about 2 business days');
   });
 
   it('validates the routing number before contacting Stripe', async () => {

@@ -10,6 +10,7 @@ import TradeInfoModal from '../../components/trade/TradeInfoModal.jsx';
 import TradeSchedule from '../../components/trade/TradeSchedule.jsx';
 import ContractorGradesListModal from '../../components/trade/ContractorGradesListModal.jsx';
 import useLiveStore from '../../stores/liveStore.js';
+import useDirectChatUnread from '../../hooks/useDirectChatUnread.js';
 import Tip from '../../components/shared/Tip.jsx';
 
 const content = {
@@ -34,6 +35,7 @@ const content = {
       },
       menu:     'Opens the menu with all dashboard sections.',
       messages: 'Read contractors asking if you are free on a date, and answer them; the number shows unread requests.',
+      directChats: 'Chat with contractors who asked for you or booked you through the Quick Search (no project); the number shows new messages.',
       payments: 'See jobs whose hours a contractor approved; the number shows new approvals.',
       rate:     'Rate the contractors you worked for; the number shows how many are waiting.',
       logOut:   'Signs you out of TradeLink on this device.',
@@ -60,6 +62,7 @@ const content = {
       },
       menu:     'Abre el menú con todas las secciones del panel.',
       messages: 'Lee a los contratistas que preguntan si estás libre en una fecha y respóndeles; el número indica solicitudes sin leer.',
+      directChats: 'Chatea con los contratistas que te pidieron o reservaron por la Búsqueda Rápida (sin proyecto); el número indica mensajes nuevos.',
       payments: 'Mira los trabajos cuyas horas aprobó un contratista; el número indica aprobaciones nuevas.',
       rate:     'Califica a los contratistas con los que trabajaste; el número indica cuántos esperan.',
       logOut:   'Cierra tu sesión de TradeLink en este dispositivo.',
@@ -117,6 +120,7 @@ export default function TradeDashboard() {
   const [dataLoading,     setDataLoading]     = useState(true);
   const [approvedDates,       setApprovedDates]       = useState([]);
   const [paymentCount,        setPaymentCount]        = useState(0);
+  const unreadChats = useDirectChatUnread();   // direct-chat messages not read yet (the 💬 badge)
   // approvedOrders: [{ date, siteId }] — used to colour calendar light-blue + disable clock
   const [approvedOrders, setApprovedOrders] = useState([]);
   // depositedRequests: [{ contractorId, date }] — direct-search bookings with a held deposit
@@ -240,7 +244,7 @@ export default function TradeDashboard() {
           <span className="text-base font-bold text-sky-600 tracking-tight">TradeLink</span>
         </div>
         <div className="flex items-center gap-2">
-          {(paymentCount > 0 || (tradeData?.availabilityMessages > 0) || gradableContractors.length > 0) && (
+          {(paymentCount > 0 || (tradeData?.availabilityMessages > 0) || gradableContractors.length > 0 || unreadChats > 0) && (
             <span className="w-2 h-2 rounded-full bg-amber-400" />
           )}
           <Tip text={t.tips.menu} side="bottom">
@@ -310,6 +314,18 @@ export default function TradeDashboard() {
               <span>Availability Messages</span>
               {tradeData?.availabilityMessages > 0 && (
                 <span className="ml-auto text-xs font-extrabold text-amber-500">{tradeData.availabilityMessages}</span>
+              )}
+            </button>
+            </Tip>
+
+            {/* 💬 Direct chats with contractors (Quick Search bookings, no project) */}
+            <Tip text={t.tips.directChats} side="bottom" block>
+            <button onClick={() => { setSidebarOpen(false); navigate('/dashboard/trade/direct-chats'); }}
+              className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-all text-left w-full">
+              <span className="text-base">💬</span>
+              <span>{lang === 'es' ? 'Chats Directos' : 'Direct Chats'}</span>
+              {unreadChats > 0 && (
+                <span className="ml-auto text-xs font-extrabold text-violet-500">{unreadChats}</span>
               )}
             </button>
             </Tip>
@@ -412,6 +428,22 @@ export default function TradeDashboard() {
                   <span className="text-[10px] text-slate-400 font-medium uppercase tracking-wide">Availability</span>
                   <span className="text-xs font-extrabold text-amber-500 group-hover:text-amber-600">{tradeData.availabilityMessages} msg{tradeData.availabilityMessages !== 1 ? 's' : ''}</span>
                 </div>
+              )}
+            </button>
+            </Tip>
+
+            {/* 💬 Direct chats (Quick Search bookings, no project) — the number is new messages */}
+            <Tip text={t.tips.directChats} side="bottom">
+            <button
+              onClick={() => navigate('/dashboard/trade/direct-chats')}
+              className="relative flex items-center justify-center w-9 h-9 rounded-xl bg-violet-50 hover:bg-violet-100 transition active:scale-95 flex-shrink-0"
+              aria-label="Direct Chats"
+            >
+              <span className="text-xl leading-none select-none">💬</span>
+              {unreadChats > 0 && (
+                <span data-testid="direct-chats-badge" className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-violet-500 text-white text-[10px] font-extrabold flex items-center justify-center shadow border-2 border-white leading-none">
+                  {unreadChats > 99 ? '99+' : unreadChats}
+                </span>
               )}
             </button>
             </Tip>

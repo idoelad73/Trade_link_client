@@ -35,6 +35,7 @@ const content = {
     doneText:  (a, b, d) => `${a} is being sent to ••${b}.${d ? ` Expected by ${d}.` : ''}`,
     generic:   'The payout could not be sent. Please try again.',
     clearingAmt: 'Still clearing at Stripe',
+    nowAmt:      'To pay out now',
     notYetAmt:   'Not available to pay out yet',
     notIncluded: 'Not included in this payout:',
     partOnHold:  (a) => `${a} still being collected`,
@@ -82,6 +83,7 @@ const content = {
     doneText:  (a, b, d) => `${a} se está enviando a ••${b}.${d ? ` Llega aprox. el ${d}.` : ''}`,
     generic:   'No se pudo enviar el retiro. Inténtalo de nuevo.',
     clearingAmt: 'Aún en proceso en Stripe',
+    nowAmt:      'Para retirar ahora',
     notYetAmt:   'Aún no disponible para retirar',
     notIncluded: 'No incluido en este retiro:',
     partOnHold:  (a) => `${a} aún por cobrar`,
@@ -229,8 +231,16 @@ export default function PayoutModal({ wallet, onClose, onPaid, onVerify }) {
               <div>
                 <h3 className="text-lg font-extrabold text-slate-800">🏦 {t.title}</h3>
                 <Intro tone="sky">{clearingOnly ? t.introSave : t.introPay}</Intro>
-                <p className="text-xs text-slate-400 mt-0.5">{!clearingOnly ? t.amount : onHold > 0 ? t.notYetAmt : t.clearingAmt}</p>
-                <p className="text-3xl font-extrabold text-sky-600 tabular-nums" data-testid="payout-amount">{money(amount)}</p>
+                {/* Nothing is payable yet: the big number is what goes out NOW ($0.00);
+                    money still clearing / being collected is shown small, so it is
+                    not mistaken for the payout */}
+                <p className="text-xs text-slate-400 mt-0.5">{clearingOnly ? t.nowAmt : t.amount}</p>
+                <p className="text-3xl font-extrabold text-sky-600 tabular-nums" data-testid="payout-amount">{money(clearingOnly ? 0 : amount)}</p>
+                {clearingOnly && (
+                  <p className="text-xs text-slate-500 mt-1" data-testid="payout-not-yet">
+                    {[onHold > 0 && t.partOnHold(money(onHold)), pending > 0 && t.partClearing(money(pending))].filter(Boolean).join(' · ')}
+                  </p>
+                )}
                 {!clearingOnly && notYet > 0 && (
                   <p className="text-xs text-slate-500 mt-1 leading-relaxed" data-testid="payout-not-included">
                     {t.notIncluded}{' '}

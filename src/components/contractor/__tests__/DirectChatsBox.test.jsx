@@ -94,11 +94,11 @@ describe('DirectChatsBox (contractor dashboard)', () => {
 
     fireEvent.click(await findByRole('button', { name: /Ann Painter/ }));
     await findAllByTestId('chat');
-    await waitFor(() => expect(chatMounted.mock.calls.map((c) => c[0])).toEqual(['t1', 't1']));   // mobile + desktop panel
+    await waitFor(() => expect(chatMounted.mock.calls.map((c) => c[0])).toEqual(['t1']));   // ONE panel (there used to be a mobile and a desktop one)
 
     fireEvent.click(getByRole('button', { name: /Bob Plumber/ }));
     await findAllByText(/Bob Plumber · Direct booking/);
-    await waitFor(() => expect(chatMounted.mock.calls.map((c) => c[0])).toEqual(['t1', 't1', 't2', 't2']));
+    await waitFor(() => expect(chatMounted.mock.calls.map((c) => c[0])).toEqual(['t1', 't2']));
     expect(chatProps).toHaveBeenLastCalledWith(expect.objectContaining({
       tradeProId: 't2', initialMessages: [expect.objectContaining({ text: 'from t2' })],
     }));

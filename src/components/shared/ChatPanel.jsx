@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { getSocket } from '../../api/socket.js';
 import { uploadChatFile as defaultUpload, getChatHistory } from '../../api/contractor.js';
+import { getEarlierChatMessages } from '../../api/chat.js';
 import useAuthStore from '../../stores/authStore.js';
 import Tip from './Tip.jsx';
 import Intro from './Intro.jsx';
@@ -19,6 +20,11 @@ const isForChat = (packet, key) =>
 
 const sameId = (a, b) => a?._id != null && b?._id != null && String(a._id) === String(b._id);
 
+// A chat opens with its newest messages only (the server's page size). Older
+// ones are asked for a page at a time with "Show earlier messages" — a long
+// chat used to be sent whole every time it was opened.
+const PAGE_SIZE = 100;
+
 /**
  * ChatPanel — real-time WebSocket chat with file/image/doc attachment.
  *
@@ -28,7 +34,8 @@ const sameId = (a, b) => a?._id != null && b?._id != null && String(a._id) === S
  *   siteId         string
  *   siteName       string
  *   userType       'contractor' | 'trade'
- *   initialMessages array
+ *   initialMessages array   the newest messages of the chat
+ *   initialHasMore  bool    older messages exist (default: guessed from the count)
  *   onClose        fn
  *   className      string
  *   style          object
@@ -38,6 +45,7 @@ export default function ChatPanel({
   siteName = '',
   userType,
   initialMessages = [],
+  initialHasMore,
   onClose,
   uploadFn,         // optional — override the upload API (e.g. trade side passes trade's uploadChatFile)
   className = '',
@@ -56,6 +64,11 @@ export default function ChatPanel({
   const [chatError,  setChatError]  = useState('');     // the server refused a message / the chat
   const lastSentRef  = useRef('');                      // text of the last message sent, until it is confirmed
   const firstJoinRef = useRef(true);                    // the very first join uses initialMessages as they are
+  const [hasMore,        setHasMore]        = useState(initialHasMore ?? initialMessages.length >= PAGE_SIZE);
+  const [loadingEarlier, setLoadingEarlier] = useState(false);
+  const [earlierError,   setEarlierError]   = useState(false);
+  const keepScrollRef = useRef(false);                  // earlier messages were added on top → do not jump to the end
+  const chatIdRef     = useRef('');                     // the chat this panel shows right now
 
   // The shared socket is replaced when the login token is refreshed (about
   // every 2 hours). The chat must move to the new socket with it — it used to
@@ -67,6 +80,7 @@ export default function ChatPanel({
     socketRef.current = socket;
     const key = { contractorId: String(contractorId), tradeProId: String(tradeProId), siteId: String(siteId) };
     const chatId = `${key.contractorId}:${key.tradeProId}:${key.siteId}`;
+    chatIdRef.current = chatId;
     let active = true;
 
     // Messages may have been missed while offline, on the old socket, or when
@@ -75,6 +89,7 @@ export default function ChatPanel({
     const reload = () => getChatHistory(key.contractorId, key.tradeProId, key.siteId)
       .then((chat) => {
         if (!active || !Array.isArray(chat?.messages)) return;
+        setHasMore(typeof chat.hasMore === 'boolean' ? chat.hasMore : chat.messages.length >= PAGE_SIZE);
         setMessages((prev) => [
           ...chat.messages,
           ...prev.filter((m) => m.__chat === chatId && !chat.messages.some((s) => sameId(s, m))),
@@ -98,6 +113,9 @@ export default function ChatPanel({
       if (msg.sender === userType && msg.text === lastSentRef.current) lastSentRef.current = '';
       // __chat marks a message that arrived live for this chat (kept across a reload)
       setMessages((prev) => (prev.some((m) => sameId(m, msg)) ? prev : [...prev, { ...msg, __chat: chatId }]));
+      // It arrived while this chat is open on the screen → it is read. Without
+      // this the 💬 badge counted messages the person was looking at.
+      if (msg.sender && msg.sender !== userType) socket.emit('mark_read', key);
     };
     // The server refused (no access, could not save…) — say so and give the
     // typed text back. The message used to just disappear.
@@ -129,8 +147,30 @@ export default function ChatPanel({
   }, [contractorId, tradeProId, siteId, token]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    if (keepScrollRef.current) { keepScrollRef.current = false; return; }
     messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' });
   }, [messages]);
+
+  // The page of messages just before the oldest one on screen
+  const loadEarlier = async () => {
+    const oldestId = messages[0]?._id;
+    if (oldestId == null || loadingEarlier) return;
+    const forChat = chatIdRef.current;
+    setLoadingEarlier(true);
+    setEarlierError(false);
+    try {
+      const page = await getEarlierChatMessages(String(contractorId), String(tradeProId), String(siteId), String(oldestId));
+      if (chatIdRef.current !== forChat) return;        // the panel shows another chat by now
+      const older = Array.isArray(page?.messages) ? page.messages : [];
+      keepScrollRef.current = older.length > 0;
+      setMessages((prev) => [...older.filter((o) => !prev.some((m) => sameId(m, o))), ...prev]);
+      setHasMore(!!page?.hasMore);
+    } catch {
+      setEarlierError(true);
+    } finally {
+      setLoadingEarlier(false);
+    }
+  };
 
   const sendText = () => {
     const trimmed = text.trim();
@@ -236,7 +276,19 @@ export default function ChatPanel({
             </div>
           </div>
         ) : (
-          messages.map((msg, i) => {
+          <>
+          {hasMore && (
+            <div className="text-center">
+              <button
+                type="button" onClick={loadEarlier} disabled={loadingEarlier}
+                className="text-[11px] font-bold text-violet-600 hover:text-violet-500 underline disabled:opacity-50"
+              >
+                {loadingEarlier ? 'Loading…' : 'Show earlier messages'}
+              </button>
+              {earlierError && <p role="alert" className="text-[10px] font-semibold text-red-600 mt-0.5">Could not load earlier messages. Please try again.</p>}
+            </div>
+          )}
+          {messages.map((msg, i) => {
             const isMine = msg.sender === userType;
             return (
               <div key={msg._id ?? i} className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}>
@@ -251,7 +303,8 @@ export default function ChatPanel({
                 </div>
               </div>
             );
-          })
+          })}
+          </>
         )}
         <div ref={messagesEndRef} />
       </div>

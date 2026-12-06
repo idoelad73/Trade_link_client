@@ -39,6 +39,7 @@ import MyReceiptsPage from '../pages/dashboard/MyReceiptsPage';
 import TradeReceiptsPage from '../pages/dashboard/TradeReceiptsPage';
 import TradeProfilePage from '../pages/dashboard/TradeProfilePage';
 import ContractorApplicationsPage from '../pages/dashboard/ContractorApplicationsPage';
+import DirectChatsPage from '../pages/dashboard/DirectChatsPage';
 import TradeMessagesPage from '../pages/dashboard/TradeMessagesPage';
 import TradeWalletPage from '../pages/dashboard/TradeWalletPage';
 
@@ -65,6 +66,7 @@ const router = createBrowserRouter(
       <Route path="/dashboard/contractor/trade-reviews/:tradeId" element={<TradeReviewsPage />} />
       <Route path="/dashboard/contractor/trade-profile/:tradeId" element={<TradeProfilePage />} />
       <Route path="/dashboard/contractor/applications"          element={<ContractorApplicationsPage />} />
+      <Route path="/dashboard/contractor/direct-chats"          element={<DirectChatsPage />} />
       <Route path="/dashboard/contractor/receipts"              element={<MyReceiptsPage />} />
       <Route path="/dashboard/trade"                         element={<TradeDashboard />} />
       <Route path="/dashboard/trade/jobs"                  element={<JobResultsPage />} />
@@ -72,6 +74,7 @@ const router = createBrowserRouter(
       <Route path="/dashboard/trade/payment-approved"                    element={<TradePaymentApprovedPage />} />
       <Route path="/dashboard/trade/contractor-reviews/:contractorId"   element={<ContractorReviewsPage />} />
       <Route path="/dashboard/trade/messages"                           element={<TradeMessagesPage />} />
+      <Route path="/dashboard/trade/direct-chats"                       element={<DirectChatsPage userType="trade" />} />
       <Route path="/dashboard/trade/wallet"                             element={<TradeWalletPage />} />
       <Route path="/dashboard/trade/receipts"                           element={<TradeReceiptsPage />} />
 

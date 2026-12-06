@@ -1,6 +1,8 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import useUIStore from '../../stores/uiStore.js';
+import useLiveStore from '../../stores/liveStore.js';
+import { startsMatch } from '../../utils/searchMatch.js';
 import { getWallet } from '../../api/tradeWallet.js';
 import PayoutModal from '../../components/trade/PayoutModal.jsx';
 import VerifyIdentityCard from '../../components/trade/VerifyIdentityCard.jsx';
@@ -19,11 +21,17 @@ const content = {
     onHold:    'Being collected',
     earned:    'Total earned',
     payout:    'Payout',
+    clearsIn:  (a) => `${a} clears in about 2 business days`,
     bankOnFile:(b) => `Pays to ${b.bankName ? b.bankName + ' ' : ''}••${b.last4}`,
     noBank:    'You\'ll add your bank account when you pay out',
     jobs:      'Jobs',
     direct:    'Direct booking',
     jobsEmpty: 'No paid jobs yet. Earnings appear here once a contractor approves your hours.',
+    search:    'Search project or contractor…',
+    allStatus: 'All statuses',
+    dateLabel: 'Date',
+    clear:     'Clear',
+    noMatch:   'No jobs match your search.',
     cols:      { date: 'Date', project: 'Project', contractor: 'Contractor', hours: 'Hours', amount: 'You earn', status: 'Status' },
     status:    { in_wallet: 'In wallet', on_hold: 'Being collected', processing: 'Processing' },
     partOwed:  (a) => `${a} still to come`,
@@ -59,6 +67,7 @@ const content = {
     tips: {
       back:      'Returns to your trade pro dashboard.',
       payout:    'Sends all money available in your wallet to your bank — usually arrives in 1–2 business days.',
+      waiting:   'Nothing is ready to pay out yet; the button turns on once the money clears.',
       available: 'Money you can send to your bank right now.',
       pending:   'Card payments take about 2 business days to clear at Stripe before you can pay them out.',
       onHold:    "Approved work the contractor's payment has not fully covered yet; it moves to your wallet once collected.",
@@ -75,11 +84,17 @@ const content = {
     onHold:    'Por cobrar',
     earned:    'Total ganado',
     payout:    'Retirar',
+    clearsIn:  (a) => `${a} se libera en unos 2 días hábiles`,
     bankOnFile:(b) => `Se paga a ${b.bankName ? b.bankName + ' ' : ''}••${b.last4}`,
     noBank:    'Agregarás tu cuenta bancaria al retirar',
     jobs:      'Trabajos',
     direct:    'Reserva directa',
     jobsEmpty: 'Aún no hay trabajos pagados. Las ganancias aparecen aquí cuando un contratista aprueba tus horas.',
+    search:    'Buscar proyecto o contratista…',
+    allStatus: 'Todos los estados',
+    dateLabel: 'Fecha',
+    clear:     'Limpiar',
+    noMatch:   'Ningún trabajo coincide con tu búsqueda.',
     cols:      { date: 'Fecha', project: 'Proyecto', contractor: 'Contratista', hours: 'Horas', amount: 'Tú ganas', status: 'Estado' },
     status:    { in_wallet: 'En billetera', on_hold: 'Por cobrar', processing: 'Procesando' },
     partOwed:  (a) => `Faltan ${a}`,
@@ -114,6 +129,7 @@ const content = {
     tips: {
       back:      'Vuelve a tu panel de profesional.',
       payout:    'Envía todo el dinero disponible en tu billetera a tu banco; normalmente llega en 1–2 días hábiles.',
+      waiting:   'Aún no hay dinero para retirar; el botón se activa cuando el dinero se libere.',
       available: 'Dinero que puedes enviar a tu banco ahora mismo.',
       pending:   'Los pagos con tarjeta tardan unos 2 días hábiles en liberarse en Stripe antes de poder retirarlos.',
       onHold:    'Trabajo aprobado que el pago del contratista aún no cubre por completo; pasa a tu billetera al cobrarse.',
@@ -146,6 +162,10 @@ export default function TradeWalletPage() {
   const [loading,   setLoading]   = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [payoutOpen, setPayoutOpen] = useState(false);
+  // Jobs list search: project / contractor (as you type), one day, status
+  const [jobQ, setJobQ]           = useState('');
+  const [jobDay, setJobDay]       = useState('');
+  const [jobStatus, setJobStatus] = useState('');
   // A payout was just refused because Stripe needs identity details
   const [verifyNow, setVerifyNow] = useState(false);
 
@@ -166,9 +186,28 @@ export default function TradeWalletPage() {
   }, []);
   useEffect(load, [load]);
 
+  // Money cleared at Stripe while the page is open → show the new balance
+  // (quietly — no loading spinner)
+  const walletVersion = useLiveStore((s) => s.walletVersion);
+  useEffect(() => {
+    if (walletVersion === 0) return;
+    getWallet().then(setWallet).catch(() => {});
+  }, [walletVersion]);
+
   // Also allowed while money is only clearing: the dialog then saves the bank
   // …but not while the payment provider can't be reached: the balance is unknown
-  const canPayout = wallet && !wallet.stripeUnavailable && (wallet.available > 0 || wallet.onHold > 0 || wallet.pending > 0);
+  // Payout is on only when there is money to send now (the big number).
+  // Money still clearing / being collected waits until it becomes available.
+  const reachable = wallet && !wallet.stripeUnavailable;
+  const canPayout = reachable && wallet.available > 0;
+
+  const jobs = (wallet?.jobs ?? []).filter((j) =>
+    startsMatch(jobQ, j.project ?? t.direct, j.contractor)
+    && (!jobDay || String(j.date ?? '').slice(0, 10) === jobDay)
+    && (!jobStatus || j.status === jobStatus));
+  const searching  = !!(jobQ || jobDay || jobStatus);
+  const clearJobSearch = () => { setJobQ(''); setJobDay(''); setJobStatus(''); };
+  const action    = canPayout ? 'payout' : 'waiting';
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-sky-50 via-yellow-50 to-amber-50 font-sans text-slate-800">
@@ -266,7 +305,8 @@ export default function TradeWalletPage() {
                     </p>
                   )}
                 </div>
-                <Tip text={t.tips.payout} className="w-full sm:w-auto">
+                <div className="w-full sm:w-auto flex flex-col items-stretch sm:items-end gap-1.5">
+                <Tip text={t.tips[action]} className="w-full sm:w-auto">
                 <button
                   onClick={() => setPayoutOpen(true)}
                   disabled={!canPayout}
@@ -275,6 +315,10 @@ export default function TradeWalletPage() {
                   💸 {t.payout}
                 </button>
                 </Tip>
+                {reachable && !canPayout && wallet.pending > 0 && (
+                  <p className="text-xs text-white/90 text-center sm:text-right" data-testid="wallet-clears-in">⏳ {t.clearsIn(money(wallet.pending))}</p>
+                )}
+                </div>
               </div>
               <div className="relative grid grid-cols-3 gap-3 mt-6">
                 {[
@@ -294,17 +338,49 @@ export default function TradeWalletPage() {
             <section className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
               <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between">
                 <h2 className="text-sm font-bold text-slate-700 uppercase tracking-wide">{t.jobs}</h2>
-                <span className="text-xs text-slate-400">{wallet.jobs.length}</span>
+                <span className="text-xs text-slate-400">{searching ? `${jobs.length} / ${wallet.jobs.length}` : wallet.jobs.length}</span>
               </div>
+
+              {wallet.jobs.length > 0 && (
+                <div className="px-5 sm:px-6 py-3 border-b border-slate-100 flex flex-col sm:flex-row gap-2" role="search">
+                  <div className="relative flex-1">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none">🔍</span>
+                    <input
+                      type="search" value={jobQ} onChange={(e) => setJobQ(e.target.value)}
+                      placeholder={t.search} aria-label={t.search}
+                      className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-300 focus:bg-white transition"
+                    />
+                  </div>
+                  <input
+                    type="date" value={jobDay} onChange={(e) => setJobDay(e.target.value)} aria-label={t.dateLabel}
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-300 transition"
+                  />
+                  <select
+                    value={jobStatus} onChange={(e) => setJobStatus(e.target.value)} aria-label={t.cols.status}
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-300 transition"
+                  >
+                    <option value="">{t.allStatus}</option>
+                    {Object.entries(t.status).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+                  </select>
+                  {searching && (
+                    <button type="button" onClick={clearJobSearch} className="px-3 py-2 rounded-xl text-sm font-semibold text-sky-600 hover:bg-sky-50 transition">{t.clear}</button>
+                  )}
+                </div>
+              )}
 
               {wallet.jobs.length === 0 ? (
                 <p className="px-6 py-10 text-sm text-slate-400 text-center">{t.jobsEmpty}</p>
+              ) : jobs.length === 0 ? (
+                <p className="px-6 py-10 text-sm text-slate-400 text-center" data-testid="jobs-no-match">
+                  {t.noMatch}{' '}
+                  <button type="button" onClick={clearJobSearch} className="text-sky-600 font-semibold hover:underline">{t.clear}</button>
+                </p>
               ) : (
                 <>
                   {/* Desktop table */}
-                  <div className="hidden md:block overflow-x-auto">
+                  <div className="hidden md:block overflow-auto max-h-[60vh]" data-testid="jobs-scroll">
                     <table className="w-full text-sm">
-                      <thead>
+                      <thead className="sticky top-0 z-10 bg-slate-50">
                         <tr className="text-left text-[11px] uppercase tracking-wide text-slate-400 bg-slate-50/70">
                           <th className="px-6 py-3 font-semibold">{t.cols.date}</th>
                           <th className="px-3 py-3 font-semibold">{t.cols.project}</th>
@@ -315,7 +391,7 @@ export default function TradeWalletPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {wallet.jobs.map((j) => (
+                        {jobs.map((j) => (
                           <tr key={j._id} className="hover:bg-sky-50/40 transition">
                             <td className="px-6 py-3.5 whitespace-nowrap text-slate-600">{fmtDate(j.date)}</td>
                             <td className="px-3 py-3.5 font-semibold text-slate-800">{j.project ?? t.direct}</td>
@@ -335,8 +411,8 @@ export default function TradeWalletPage() {
                   </div>
 
                   {/* Mobile cards */}
-                  <ul className="md:hidden divide-y divide-slate-100">
-                    {wallet.jobs.map((j) => (
+                  <ul className="md:hidden divide-y divide-slate-100 overflow-y-auto max-h-[65vh]" data-testid="jobs-scroll-mobile">
+                    {jobs.map((j) => (
                       <li key={j._id} className="px-5 py-4">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">

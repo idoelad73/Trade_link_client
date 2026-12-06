@@ -177,4 +177,15 @@ describe('TradeSchedule — a chat that could not be loaded is not opened', () =
     expect((await screen.findAllByText('chat:c1:s1')).length).toBeGreaterThan(0);
     expect(toastError).not.toHaveBeenCalled();
   });
+
+  // D8 — there used to be two chat panels at once (a mobile and a desktop one,
+  // one hidden with CSS): both joined the chat and both listened.
+  it('opens exactly ONE chat panel', async () => {
+    const user = userEvent.setup();
+    api.getTradeChatBySite.mockResolvedValue({ chat: { messages: [] }, contractorId: 'c1' });
+
+    await user.click(await openBookedDay(user));
+
+    expect(await screen.findAllByTestId('chat')).toHaveLength(1);
+  });
 });

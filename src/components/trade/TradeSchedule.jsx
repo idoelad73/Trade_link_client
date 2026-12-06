@@ -6,6 +6,7 @@ import useUIStore from '../../stores/uiStore.js';
 import useAuthStore from '../../stores/authStore.js';
 import { toast } from '../../utils/toast.js';
 import ChatPanel from '../shared/ChatPanel.jsx';
+import useMediaQuery, { DESKTOP_QUERY } from '../../hooks/useMediaQuery.js';
 import WorkingHoursModal from './WorkingHoursModal.jsx';
 import useLiveStore from '../../stores/liveStore.js';
 import Intro from '../shared/Intro.jsx';
@@ -214,6 +215,7 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
 
   const [viewYear,  setViewYear]  = useState(today.getFullYear());
   const [viewMonth, setViewMonth] = useState(today.getMonth());
+  const isDesktopChat = useMediaQuery(DESKTOP_QUERY);   // which shape the (single) chat panel takes
 
   const goPrev = () => {
     setViewMonth((m) => {
@@ -1147,22 +1149,18 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
           uploadFn:        tradeUploadChatFile,
           onClose: () => { setChatOpen(null); setChatHistory([]); setChatContractorId(''); },
         };
+        // ONE chat panel, shaped for the screen. There used to be two (one
+        // hidden with CSS): both joined the chat and both listened.
         return (
           <div className="fixed inset-0 z-50">
-            {/* Mobile — full-screen slide up from bottom */}
-            <div className="sm:hidden absolute inset-0 bg-black/40 backdrop-blur-sm flex flex-col justify-end">
+            <div className={isDesktopChat
+              ? 'pointer-events-none absolute inset-0'                                       // Desktop — floating bottom-left
+              : 'absolute inset-0 bg-black/40 backdrop-blur-sm flex flex-col justify-end'}   // Mobile — slides up from the bottom
+            >
               <ChatPanel
                 {...sharedProps}
-                className="rounded-t-3xl rounded-b-none border-b-0"
-                style={{ height: '72dvh' }}
-              />
-            </div>
-            {/* Desktop — floating bottom-left */}
-            <div className="hidden sm:block pointer-events-none absolute inset-0">
-              <ChatPanel
-                {...sharedProps}
-                className="absolute bottom-4 left-4 pointer-events-auto"
-                style={{ width: 'min(50vw, 380px)', height: 'min(36vh, 320px)' }}
+                className={isDesktopChat ? 'absolute bottom-4 left-4 pointer-events-auto' : 'rounded-t-3xl rounded-b-none border-b-0'}
+                style={isDesktopChat ? { width: 'min(50vw, 380px)', height: 'min(36vh, 320px)' } : { height: '72dvh' }}
               />
             </div>
           </div>

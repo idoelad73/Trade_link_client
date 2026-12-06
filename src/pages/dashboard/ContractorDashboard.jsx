@@ -15,8 +15,8 @@ import DepositSummaryModal from '../../components/contractor/DepositSummaryModal
 import TradeGradesListModal from '../../components/contractor/TradeGradesListModal.jsx';
 import RateCommentModal from '../../components/shared/RateCommentModal.jsx';
 import SiteMessagesModal from '../../components/contractor/SiteMessagesModal.jsx';
-import DirectChatsBox from '../../components/contractor/DirectChatsBox.jsx';
 import useLiveStore from '../../stores/liveStore.js';
+import useDirectChatUnread from '../../hooks/useDirectChatUnread.js';
 import Tip, { InfoTip } from '../../components/shared/Tip.jsx';
 
 const content = {
@@ -75,6 +75,7 @@ const content = {
       payments:     'Review and approve the hours trade pros worked; the number shows how many are waiting.',
       grade:        'Rate trade pros who finished work on your projects; the number shows how many are waiting.',
       applications: 'See trade pros who applied, asked to reschedule or offered workers; the number shows pending ones.',
+      directChats:  'Chat with trade pros you booked through the Quick Search (no project); the number shows new messages.',
       logOut:       'Signs you out of TradeLink on this device.',
       search:       'Finds pros of this trade near the project that needs it, using the filters below.',
       approveDeposit: 'Opens the deposit summary so you can place the refundable hold and let work start.',
@@ -154,6 +155,7 @@ const content = {
       payments:     'Revisa y aprueba las horas trabajadas por los profesionales; el número indica cuántas esperan.',
       grade:        'Califica a los profesionales que terminaron trabajos en tus proyectos; el número indica cuántos esperan.',
       applications: 'Mira a los profesionales que se postularon, pidieron reprogramar u ofrecieron trabajadores; el número indica los pendientes.',
+      directChats:  'Chatea con los profesionales que reservaste por la Búsqueda Rápida (sin proyecto); el número indica mensajes nuevos.',
       logOut:       'Cierra tu sesión de TradeLink en este dispositivo.',
       search:       'Busca profesionales de este oficio cerca del proyecto que lo necesita, con los filtros de abajo.',
       approveDeposit: 'Abre el resumen del depósito para hacer la retención reembolsable y que empiece el trabajo.',
@@ -778,6 +780,7 @@ export default function ContractorDashboard() {
   const [pendingDeposits,      setPendingDeposits]      = useState([]);   // approved-but-unpaid deposits (stuck flow)
   const [needsHours,           setNeedsHours]           = useState([]);   // approved bookings with no deposit amount: the trade has no job hours
   const [pendingPayments,      setPendingPayments]      = useState(0);
+  const unreadChats = useDirectChatUnread();   // direct-chat messages not read yet (the 💬 badge)
   const [gradableTrades,       setGradableTrades]       = useState(null); // null = modal closed
   const [gradableTradesCount,  setGradableTradesCount]  = useState(0);    // for badge
   const [gradeLoading,         setGradeLoading]         = useState(false);
@@ -1022,7 +1025,7 @@ export default function ContractorDashboard() {
           <span className="text-base font-bold text-sky-600 tracking-tight">TradeLink</span>
         </div>
         <div className="flex items-center gap-2">
-          {(pendingPayments > 0 || applicationsCount > 0 || gradableTradesCount > 0) && (
+          {(pendingPayments > 0 || applicationsCount > 0 || gradableTradesCount > 0 || unreadChats > 0) && (
             <span className="w-2 h-2 rounded-full bg-amber-400" />
           )}
           <Tip text={t.tips.menu} side="bottom">
@@ -1081,6 +1084,17 @@ export default function ContractorDashboard() {
             })}
 
             <div className="my-2 border-t border-slate-100" />
+
+            <Tip text={t.tips.directChats} side="bottom" block>
+            <button onClick={() => { navigate('/dashboard/contractor/direct-chats'); setSidebarOpen(false); }}
+              className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-all text-left w-full">
+              <span className="text-base">💬</span>
+              <span>{lang === 'es' ? 'Chats Directos' : 'Direct Chats'}</span>
+              {unreadChats > 0 && (
+                <span className="ml-auto text-xs font-extrabold text-violet-500">{unreadChats}</span>
+              )}
+            </button>
+            </Tip>
 
             <Tip text={t.tips.payments} side="bottom" block>
             <button onClick={() => { navigate('/dashboard/contractor/payment-approvals'); setSidebarOpen(false); }}
@@ -1158,6 +1172,22 @@ export default function ContractorDashboard() {
           </div>
 
           <div className="flex items-center gap-2 pl-2 sm:pl-4 border-l border-slate-100 flex-shrink-0">
+
+            {/* 💬 Direct chats (Quick Search bookings, no project) */}
+            <Tip text={t.tips.directChats} side="bottom">
+            <button
+              onClick={() => navigate('/dashboard/contractor/direct-chats')}
+              className="relative flex items-center justify-center w-9 h-9 rounded-xl bg-violet-50 hover:bg-violet-100 transition active:scale-95"
+              aria-label="Direct Chats"
+            >
+              <span className="text-xl leading-none select-none">💬</span>
+              {unreadChats > 0 && (
+                <span data-testid="direct-chats-badge" className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-violet-500 text-white text-[10px] font-extrabold flex items-center justify-center shadow border-2 border-white leading-none">
+                  {unreadChats > 99 ? '99+' : unreadChats}
+                </span>
+              )}
+            </button>
+            </Tip>
 
             {/* 💲 Payment approvals icon */}
             <Tip text={t.tips.payments} side="bottom">
@@ -1346,9 +1376,6 @@ export default function ContractorDashboard() {
                     t={t.findTrade}
                   />
                 </div>
-
-                {/* ── Direct chats: trade pros booked via the Quick Search (no project) ── */}
-                <DirectChatsBox />
 
                 {/* ── Section 2: Search by Project ─────────────────────────── */}
                 <div className="mb-4">

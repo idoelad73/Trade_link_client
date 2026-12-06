@@ -14,13 +14,16 @@ export default function LiveUpdates() {
     const socket = getSocket();
     const onChange = () => useLiveStore.getState().bumpMessages();
     const onChat   = () => useLiveStore.getState().bumpChat();
+    const onWallet = () => useLiveStore.getState().bumpWallet();
     socket.on('messages:changed', onChange);
     socket.on('chat:changed', onChat);
+    socket.on('wallet:changed', onWallet);
     // Back online after a drop → catch up on anything missed meanwhile
     socket.io.on('reconnect', onChange);
     return () => {
       socket.off('messages:changed', onChange);
       socket.off('chat:changed', onChat);
+      socket.off('wallet:changed', onWallet);
       socket.io.off('reconnect', onChange);
     };
   }, [token]);

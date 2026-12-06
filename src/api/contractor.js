@@ -81,8 +81,7 @@ export const approveReschedule         = (id) => api.patch(`/contractor/messages
 export const declineReschedule         = (id) => api.patch(`/contractor/messages/${id}/decline-reschedule`).then(r => r.data);
 export const getWorkPlan        = (siteId) => api.get(`/contractor/sites/${siteId}/work-plan`).then(r => r.data);
 export const getChatHistory     = (contractorId, tradeProId, siteId) => api.get(`/chat/${contractorId}/${tradeProId}/${siteId}`).then(r => r.data.chat);
-// Trade pros booked/asked via the Quick Search (no project) — their chats live in the dashboard's Direct chats box
-export const getDirectChatPartners = () => api.get('/chat/direct/partners').then(r => r.data.partners);
+// (the Direct chats list, its unread count and "earlier messages" are in api/chat.js — same for both sides)
 export const uploadChatFile     = (formData) => api.post('/chat/upload', formData, { headers: { 'Content-Type': 'multipart/form-data' } }).then(r => r.data);
 export const updateWorkPlanDate    = (siteId, tradeName, requiredDate) => api.patch(`/contractor/sites/${siteId}/work-plan`, { tradeName, requiredDate }).then(r => r.data);
 export const requestWorkPlanDate   = (siteId, tradeName, requiredDate, lang) => api.post(`/contractor/sites/${siteId}/work-plan/request-date`, { tradeName, requiredDate, lang }).then(r => r.data);
