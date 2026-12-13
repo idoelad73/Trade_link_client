@@ -86,6 +86,8 @@ const content = {
       hoursHint:  'Total hours',
       jobHoursHint: 'Job hours (for the deposit)',
       hoursNote:  'Hours are required — the deposit is workers × hourly rate × hours.',
+      // Shown with "Total Amount": why the hours are still asked for
+      hoursNoteAmount: 'Hours are required even with a total amount. The amount is the most you will pay for this trade; the deposit depends on the trade pro you book: workers × their hourly rate × these hours.',
       errHours:   'Enter the job hours — they are needed to calculate the deposit.',
       next:       'Next: Pick Date →',
       cancel:     'Cancel',
@@ -193,6 +195,7 @@ const content = {
       hoursHint:  'Total de horas',
       jobHoursHint: 'Horas del trabajo (para el depósito)',
       hoursNote:  'Las horas son obligatorias — el depósito es trabajadores × tarifa por hora × horas.',
+      hoursNoteAmount: 'Las horas son obligatorias también con un monto total. El monto es lo máximo que pagarás por este oficio; el depósito depende del profesional que contrates: trabajadores × su tarifa por hora × estas horas.',
       errHours:   'Ingresa las horas del trabajo — se necesitan para calcular el depósito.',
       next:       'Siguiente: Elegir Fecha →',
       cancel:     'Cancelar',
@@ -965,7 +968,7 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
                   onKeyDown={(e) => { if (e.key === 'Enter') confirmBudget(); }}
                 />
               </div>
-              <p className="text-[11px] text-slate-400 mb-3"><span className="text-red-400">*</span> {tb.hoursNote}</p>
+              <p className="text-[11px] text-slate-400 mb-3"><span className="text-red-400">*</span> {budgetType === 'amount' ? tb.hoursNoteAmount : tb.hoursNote}</p>
 
               {/* Workers needed */}
               <div className="relative mb-5">
@@ -1159,7 +1162,7 @@ export default function ManageTradesModal({ site, onClose, onUpdated, onDeleted 
                     className="w-full pl-8 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-300 transition"
                   />
                 </div>
-                <p className="text-[11px] text-slate-400 mb-3"><span className="text-red-400">*</span> {tb.hoursNote}</p>
+                <p className="text-[11px] text-slate-400 mb-3"><span className="text-red-400">*</span> {tiBudgetType === 'amount' ? tb.hoursNoteAmount : tb.hoursNote}</p>
 
                 {/* Workers needed */}
                 <p className="text-xs font-bold text-slate-500 uppercase tracking-wide mt-3 mb-1.5">{ti.workersLabel}</p>

@@ -54,7 +54,7 @@ function TradeInfoTab({ trade, t, onSaved }) {
         zip:             trade.zip ?? '',
         professionality: trade.professionality,
         employmentType:  trade.employmentType ?? '',
-        hourlyRate:      trade.hourlyRate ?? '',
+        hourlyRate:      Number(trade.hourlyRate) > 0 ? trade.hourlyRate : '',   // 0 = no rate set
         locationConsent: trade.locationConsent ?? false,
       });
     }
@@ -149,7 +149,7 @@ function TradeInfoTab({ trade, t, onSaved }) {
       <Field label={t.labels.address} value={formatAddress(trade)} />
       <div>
         <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-0.5">{t.labels.hourlyRate}</p>
-        {trade.hourlyRate != null
+        {Number(trade.hourlyRate) > 0
           ? <p className="text-sm font-extrabold text-emerald-600">${trade.hourlyRate}<span className="text-xs font-normal text-slate-400 ml-0.5">/hr</span></p>
           : <p className="text-sm text-slate-400">—</p>}
       </div>
@@ -254,7 +254,7 @@ function TradeInfoTab({ trade, t, onSaved }) {
         <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wide">{t.labels.hourlyRate}<InfoTip text={t.tips.rate} /></label>
         <div className="relative">
           <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm pointer-events-none">$</span>
-          <input className={`${inputCls} pl-8`} type="number" step="0.01" placeholder="0.00"
+          <input className={`${inputCls} pl-8`} type="number" step="1" placeholder="0"
             required min="1" max="1000" aria-label={t.labels.hourlyRate}
             value={form.hourlyRate} onChange={e => setForm(f => ({ ...f, hourlyRate: e.target.value }))} />
         </div>
@@ -525,7 +525,7 @@ const content = {
     workTypes: { self_employed: 'Self-employed', subcontractor: 'Subcontractor' },
     btn: { update: 'Update Details', close: 'Close', save: 'Save Changes', saving: 'Saving…', cancel: 'Cancel' },
     error: 'Update failed. Please try again.',
-    rateRange: 'Your hourly rate must be between $1 and $1,000 (dollars and cents).',
+    rateRange: 'Your hourly rate must be between $1 and $1,000, in whole dollars (no cents).',
     locPending: '✓ Location found. Press Save to turn sharing on.',
     intro: 'Keep your profile, weekly working hours and work photos up to date — contractors see them when choosing who to hire.',
     introView: 'This is the profile contractors see; press Update Details to change anything.',
@@ -568,7 +568,7 @@ const content = {
     workTypes: { self_employed: 'Independiente', subcontractor: 'Subcontratista' },
     btn: { update: 'Actualizar Detalles', close: 'Cerrar', save: 'Guardar Cambios', saving: 'Guardando…', cancel: 'Cancelar' },
     error: 'Error al actualizar. Inténtalo de nuevo.',
-    rateRange: 'Tu tarifa por hora debe estar entre $1 y $1,000 (dólares y centavos).',
+    rateRange: 'Tu tarifa por hora debe estar entre $1 y $1,000, en dólares enteros (sin centavos).',
     locPending: '✓ Ubicación encontrada. Pulsa Guardar para activar el uso compartido.',
     intro: 'Mantén al día tu perfil, tu horario semanal y las fotos de tu trabajo — los contratistas los ven al elegir a quién contratar.',
     introView: 'Este es el perfil que ven los contratistas; presiona Actualizar Detalles para cambiar algo.',

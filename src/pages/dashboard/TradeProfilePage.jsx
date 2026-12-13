@@ -147,7 +147,7 @@ export default function TradeProfilePage() {
               )}
 
               {/* Hourly rate pill */}
-              {pro.hourlyRate != null && (
+              {Number(pro.hourlyRate) > 0 && (
                 <div className="mt-3 inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 text-emerald-700 px-3 py-1.5 rounded-xl text-sm font-bold">
                   💰 ${pro.hourlyRate}<span className="font-normal text-emerald-500">/hr</span>
                 </div>

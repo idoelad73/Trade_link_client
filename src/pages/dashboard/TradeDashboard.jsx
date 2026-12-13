@@ -11,6 +11,7 @@ import TradeSchedule from '../../components/trade/TradeSchedule.jsx';
 import ContractorGradesListModal from '../../components/trade/ContractorGradesListModal.jsx';
 import useLiveStore from '../../stores/liveStore.js';
 import useDirectChatUnread from '../../hooks/useDirectChatUnread.js';
+import NewMatchesBanner from '../../components/shared/NewMatchesBanner.jsx';
 import Tip from '../../components/shared/Tip.jsx';
 
 const content = {
@@ -18,6 +19,10 @@ const content = {
     tabs: { info: 'Trade Info', schedule: 'Schedule', wallet: 'Wallet', receipts: 'Receipts' },
     role:    'Trade Professional',
     logOut:  'Log Out',
+    noRate: {
+      title: 'You have no hourly rate',
+      body:  'Without an hourly rate a job cannot be booked: the deposit and your pay cannot be calculated. Open Trade Info, enter your hourly rate and press Save.',
+    },
     noPosition: {
       title: 'We could not find your address on the map',
       body:  'Contractors cannot see you in their search and Find Jobs will not work until it is found. Open Trade Info, check your address and press Save — or turn on Location Sharing there.',
@@ -45,6 +50,10 @@ const content = {
     tabs: { info: 'Info del Profesional', schedule: 'Calendario', wallet: 'Billetera', receipts: 'Recibos' },
     role:    'Profesional de Oficios',
     logOut:  'Cerrar Sesión',
+    noRate: {
+      title: 'No tienes tarifa por hora',
+      body:  'Sin tarifa por hora no se puede reservar un trabajo: no se pueden calcular el depósito ni tu pago. Abre Info del Profesional, escribe tu tarifa por hora y pulsa Guardar.',
+    },
     noPosition: {
       title: 'No pudimos encontrar tu dirección en el mapa',
       body:  'Los contratistas no te verán en su búsqueda y Buscar Trabajos no funcionará hasta que se encuentre. Abre Info del Profesional, revisa tu dirección y pulsa Guardar — o activa Compartir Ubicación allí.',
@@ -505,6 +514,17 @@ export default function TradeDashboard() {
           <div role="alert" className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
             <p className="font-bold">⚠️ {t.noPosition.title}</p>
             <p className="mt-0.5">{t.noPosition.body}</p>
+          </div>
+        )}
+        {/* A new job matches the last search (checked once an hour) */}
+        <NewMatchesBanner className="mb-6" />
+        {/* No hourly rate (an account from before the rate was mandatory, or a
+            rate of 0): no job can be booked — the trade pro is the only one who
+            can fix it, and nothing told them. */}
+        {tradeData && !(Number(tradeData.hourlyRate) > 0) && (
+          <div role="alert" className="mb-6 rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <p className="font-bold">⚠️ {t.noRate.title}</p>
+            <p className="mt-0.5">{t.noRate.body}</p>
           </div>
         )}
         {activeView === 'schedule' && (

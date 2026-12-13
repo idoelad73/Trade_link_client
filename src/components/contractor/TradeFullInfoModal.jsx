@@ -66,7 +66,7 @@ function InfoTab({ pro }) {
 
       <div>
         <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-0.5">Hourly Rate</p>
-        {pro.hourlyRate != null
+        {Number(pro.hourlyRate) > 0
           ? <p className="text-sm font-extrabold text-emerald-600">${pro.hourlyRate}<span className="text-xs font-normal text-slate-400 ml-0.5">/hr</span></p>
           : <p className="text-sm text-slate-400">—</p>}
       </div>

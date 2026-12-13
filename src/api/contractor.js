@@ -29,6 +29,16 @@ export const findTradesForSite = (siteId, trade, distance, unit, maxRate, minRat
     },
   }).then(r => r.data);
 
+// The hourly check of the last search: only the ids that match now (utils/savedSearch.js)
+export const watchTradesForSite = (siteId, trade, distance, unit, maxRate, minRating) =>
+  api.get(`/contractor/sites/${siteId}/find-trades`, {
+    params: {
+      trade, distance, unit, watch: 1,
+      ...(maxRate   ? { maxRate }   : {}),
+      ...(minRating ? { minRating } : {}),
+    },
+  }).then(r => r.data);
+
 // Trade pro calendar (busy days)
 export const getTradeBusyDays    = (tradeId) =>
   api.get(`/contractor/trade-pros/${tradeId}/busy-days`).then(r => r.data.pro);

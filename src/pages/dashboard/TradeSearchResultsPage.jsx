@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import useUIStore from '../../stores/uiStore.js';
 import { getWorkersLeft } from '../../api/contractor.js';
 import useTradeRate from '../../hooks/useTradeRate.js';
@@ -7,6 +7,8 @@ import { formatAddress } from '../../utils/requiredText.js';
 import GradeBadge from '../../components/shared/GradeBadge.jsx';
 import Intro from '../../components/shared/Intro.jsx';
 import Tip from '../../components/shared/Tip.jsx';
+import { runTradeSearch, widerDistance, shownDistance, MAX_DISTANCE } from '../../utils/savedSearch.js';
+import { toast } from '../../utils/toast.js';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function formatDistance(meters, unit) {
@@ -25,7 +27,17 @@ const content = {
   en: {
     back:      '← Back to Projects',
     found:     (n) => `${n} professional${n !== 1 ? 's' : ''} found`,
-    none:      'No professionals found in this area.',
+    // Nobody found — never a dead end: what to do, how far the nearest one is,
+    // and that the app keeps looking
+    emptyTitle:  (trade) => `For now we could not find any ${trade} professional that matches your search conditions.`,
+    emptyRefine: 'Please refine your search — a wider radius, a higher rate limit or a lower rating shows more people.',
+    nearest:     (trade, d, unit) => `The nearest ${trade} is ${d} ${unit} away. Widen your search?`,
+    nearestFar:  (trade, d, unit, max) => `The nearest ${trade} is ${d} ${unit} away — farther than the largest search area (${max} ${unit}).`,
+    widen:       (n, unit) => `Search within ${n} ${unit}`,
+    widening:    'Searching…',
+    widenFailed: 'Search failed. Please try again.',
+    notify:      (trade) => `You will get a notification when a new ${trade} professional that matches this search joins TradeLink. We check every hour.`,
+    refine:      'Refine search',
     title:     (trade, site) => `${trade} professionals near project "${site}"`,
     distance:  'away',
     busy:      'Busy today',
@@ -41,7 +53,15 @@ const content = {
   es: {
     back:      '← Volver a Proyectos',
     found:     (n) => `${n} profesional${n !== 1 ? 'es' : ''} encontrado${n !== 1 ? 's' : ''}`,
-    none:      'No se encontraron profesionales en esta área.',
+    emptyTitle:  (trade) => `Por ahora no encontramos ningún profesional de ${trade} que coincida con tus condiciones de búsqueda.`,
+    emptyRefine: 'Ajusta tu búsqueda: un radio más amplio, un límite de tarifa más alto o una calificación más baja muestran a más personas.',
+    nearest:     (trade, d, unit) => `El profesional de ${trade} más cercano está a ${d} ${unit}. ¿Ampliar tu búsqueda?`,
+    nearestFar:  (trade, d, unit, max) => `El profesional de ${trade} más cercano está a ${d} ${unit} — más lejos que el área de búsqueda más grande (${max} ${unit}).`,
+    widen:       (n, unit) => `Buscar hasta ${n} ${unit}`,
+    widening:    'Buscando…',
+    widenFailed: 'Error en la búsqueda. Inténtalo de nuevo.',
+    notify:      (trade) => `Recibirás una notificación cuando un nuevo profesional de ${trade} que coincida con esta búsqueda se una a TradeLink. Revisamos cada hora.`,
+    refine:      'Ajustar búsqueda',
     title:     (trade, site) => `Profesionales de ${trade} cerca del proyecto "${site}"`,
     distance:  'de distancia',
     busy:      'Ocupado hoy',
@@ -178,7 +198,25 @@ export default function TradeSearchResultsPage() {
   const unit         = state?.unit         ?? 'mi';
   const mySiteNames  = state?.mySiteNames  ?? [];
   const directSearch = state?.directSearch ?? false;
+  const nearest      = state?.nearest      ?? null;   // { distanceMeters } when nobody was found
+  const search       = state?.search       ?? null;   // the search itself (to run it again, wider)
   const typicalRate  = useTradeRate(trade);
+  const [widening, setWidening] = useState(false);
+
+  // "Widen your search": the same search with a radius that reaches the nearest pro
+  const wider = nearest && search ? widerDistance(nearest.distanceMeters, unit) : null;
+  const widenSearch = async () => {
+    if (widening || !wider) return;
+    setWidening(true);
+    try {
+      const { path, state: next } = await runTradeSearch({ ...search, distance: wider });
+      navigate(path, { state: next, replace: true });
+    } catch {
+      toast.error(t.widenFailed);
+    } finally {
+      setWidening(false);
+    }
+  };
 
   const [slotsInfo,   setSlotsInfo]   = useState(null); // { workersLeft, isFull }
 
@@ -207,6 +245,12 @@ export default function TradeSearchResultsPage() {
       .then(setSlotsInfo)
       .catch(() => {});
   }, [directSearch, siteId, trade, requiredDate]);
+
+  // Opened directly (typed address, bookmark, new tab): there is no search to
+  // show — the results only travel with the click on a project's trade. The
+  // page used to render an empty search: 'professionals near project ""'.
+  // Go to the dashboard, where the project and trade are picked.
+  if (!state?.trade) return <Navigate to="/dashboard/contractor" replace />;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-sky-50 via-yellow-50 to-amber-50 font-sans text-slate-800">
@@ -239,12 +283,39 @@ export default function TradeSearchResultsPage() {
             {t.title(trade, siteName)}
           </h1>
           <Intro>{t.intro}</Intro>
-          <p className="text-sm text-slate-400 mt-1">{t.found(results.length)}</p>
+          {results.length > 0 && <p className="text-sm text-slate-400 mt-1">{t.found(results.length)}</p>}
         </div>
 
         {results.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm px-5 py-10 text-sm text-slate-400 text-center">
-            {t.none}
+          <div data-testid="empty-search" className="bg-white rounded-2xl border border-slate-100 shadow-sm px-5 py-8 text-center space-y-4">
+            <div>
+              <p className="text-sm font-bold text-slate-700">{t.emptyTitle(trade)}</p>
+              <p className="text-sm text-slate-500 mt-1">{t.emptyRefine}</p>
+            </div>
+
+            {/* How far the nearest matching pro is — and one click to reach them */}
+            {nearest && (
+              <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 space-y-2">
+                <p className="text-sm font-semibold text-amber-800">
+                  📍 {wider
+                    ? t.nearest(trade, shownDistance(nearest.distanceMeters, unit), unit)
+                    : t.nearestFar(trade, shownDistance(nearest.distanceMeters, unit), unit, MAX_DISTANCE)}
+                </p>
+                {wider && (
+                  <button type="button" onClick={widenSearch} disabled={widening}
+                    className="text-xs font-bold px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-white shadow-sm transition disabled:opacity-60">
+                    {widening ? t.widening : t.widen(wider, unit)}
+                  </button>
+                )}
+              </div>
+            )}
+
+            <p className="text-xs text-sky-700 bg-sky-50 border border-sky-100 rounded-xl px-4 py-3">🔔 {t.notify(trade)}</p>
+
+            <button type="button" onClick={() => navigate('/dashboard/contractor')}
+              className="text-sm font-bold px-6 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-white shadow-sm transition">
+              {t.refine}
+            </button>
           </div>
         ) : (
           <div className="space-y-4">

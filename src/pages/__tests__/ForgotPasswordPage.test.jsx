@@ -17,7 +17,7 @@ const answer = (status, body) => server.use(http.post(`${API}/auth/forgot-passwo
 async function submit(email = 'pat@test.local') {
   const user = userEvent.setup();
   renderWithProviders(<ForgotPasswordPage />);
-  await user.type(screen.getByPlaceholderText('you@gmail.com'), email);
+  await user.type(screen.getByPlaceholderText('you@example.com'), email);
   await user.click(screen.getByRole('button', { name: /send reset link/i }));
 }
 
@@ -55,7 +55,7 @@ describe('N24 — Forgot Password says what really happened', () => {
     answer(429, { message: 'Too many password-reset requests — please try again later.' });
     const user = userEvent.setup();
     renderWithProviders(<ForgotPasswordPage />);
-    await user.type(screen.getByPlaceholderText('you@gmail.com'), 'pat@test.local');
+    await user.type(screen.getByPlaceholderText('you@example.com'), 'pat@test.local');
     await user.click(screen.getByRole('button', { name: /send reset link/i }));
     await screen.findByText(/too many password-reset requests/i);
 

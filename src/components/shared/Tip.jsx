@@ -76,8 +76,11 @@ export default function Tip({ text, children, side = 'top', block = false, class
       onBlur={hide}
     >
       {child}
-      {/* Read by screen readers via aria-describedby; never shown */}
-      <span id={id} className="sr-only">{text}</span>
+      {/* Read by screen readers via aria-describedby; never shown. It sits
+          inside whatever wraps the control — often an ALL-CAPS field label — so
+          it gets its own normal-case style: otherwise the help text is read
+          out (and copied, and extracted) IN CAPITALS. */}
+      <span id={id} className="sr-only normal-case tracking-normal font-normal">{text}</span>
       {pos && typeof document !== 'undefined' && createPortal(
         <span
           role="tooltip"

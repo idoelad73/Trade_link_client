@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import useUIStore from '../../stores/uiStore.js';
 import RateCommentModal from '../../components/shared/RateCommentModal.jsx';
 import { getJobDateInfo, appliedJobIds } from '../../utils/jobDates.js';
@@ -10,7 +10,11 @@ const content = {
   en: {
     back:          '← Back to Schedule',
     title:         (n, trade) => `${n} open job${n !== 1 ? 's' : ''} for ${trade}`,
-    noJobs:        'No open jobs found in this area for your trade.',
+    emptyTitle:    (trade) => `For now we could not find any project${trade ? ` that needs ${/^[aeiou]/i.test(trade) ? 'an' : 'a'} ${trade}` : ''} and matches your search conditions.`,
+    emptyRefine:   'Please refine your search — a wider radius or fewer filters shows more projects.',
+    // A new project counts whoever posts it: a contractor who just joined, or one already here
+    notify:        'You will get a notification when a new project that matches this search is posted — by a new contractor or by one already on TradeLink. We check every hour.',
+    refine:        'Refine search',
     apply:         'Apply for Job',
     applying:      'Sending…',
     applied:       '✓ Applied',
@@ -32,7 +36,10 @@ const content = {
   es: {
     back:          '← Volver al Calendario',
     title:         (n, trade) => `${n} trabajo${n !== 1 ? 's' : ''} abierto${n !== 1 ? 's' : ''} para ${trade}`,
-    noJobs:        'No hay trabajos disponibles en esta área para tu oficio.',
+    emptyTitle:    (trade) => `Por ahora no encontramos ningún proyecto${trade ? ` que necesite ${trade}` : ''} y coincida con tus condiciones de búsqueda.`,
+    emptyRefine:   'Ajusta tu búsqueda: un radio más amplio o menos filtros muestran más proyectos.',
+    notify:        'Recibirás una notificación cuando se publique un nuevo proyecto que coincida con esta búsqueda, de un contratista nuevo o de uno que ya está en TradeLink. Revisamos cada hora.',
+    refine:        'Ajustar búsqueda',
     apply:         'Postularme',
     applying:      'Enviando…',
     applied:       '✓ Enviado',
@@ -72,6 +79,10 @@ export default function JobResultsPage() {
     state: { job, trade: jobTrade, hourlyRate, unit },
   });
 
+  // Opened directly (typed address, bookmark, new tab): no search was run, so
+  // "no jobs found" would be untrue. Go to the dashboard, where Find Jobs is.
+  if (!state) return <Navigate to="/dashboard/trade" replace />;
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-sky-50 via-slate-50 to-amber-50 font-sans text-slate-800">
 
@@ -98,8 +109,16 @@ export default function JobResultsPage() {
       <main className="max-w-2xl mx-auto px-4 sm:px-6 py-8 space-y-4">
 
         {results.length === 0 ? (
-          <div className="bg-slate-50 border border-slate-100 rounded-2xl px-5 py-8 text-sm text-slate-400 text-center">
-            {t.noJobs}
+          <div data-testid="empty-search" className="bg-white border border-slate-100 shadow-sm rounded-2xl px-5 py-8 text-center space-y-4">
+            <div>
+              <p className="text-sm font-bold text-slate-700">{t.emptyTitle(jobTrade)}</p>
+              <p className="text-sm text-slate-500 mt-1">{t.emptyRefine}</p>
+            </div>
+            <p className="text-xs text-sky-700 bg-sky-50 border border-sky-100 rounded-xl px-4 py-3">🔔 {t.notify}</p>
+            <button type="button" onClick={() => navigate('/dashboard/trade')}
+              className="text-sm font-bold px-6 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-white shadow-sm transition">
+              {t.refine}
+            </button>
           </div>
         ) : (
           <>

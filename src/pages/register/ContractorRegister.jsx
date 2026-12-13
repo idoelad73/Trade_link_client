@@ -160,7 +160,7 @@ const content = {
     },
     placeholders: {
       companyName: 'Smith Construction LLC',
-      email: 'company@gmail.com',
+      email: 'you@company.com',
       phone: '+1 (555) 000-0000',
       address: '123 Main St, New York, NY 10001',
     },
@@ -210,7 +210,7 @@ const content = {
     },
     placeholders: {
       companyName: 'Construcciones García S.L.',
-      email: 'empresa@gmail.com',
+      email: 'tu@empresa.com',
       phone: '+1 (555) 000-0000',
       address: 'Calle Principal 123, Ciudad',
     },

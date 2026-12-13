@@ -4,7 +4,7 @@ import Swal from 'sweetalert2';
 import useAuthStore from '../../stores/authStore.js';
 import useUIStore from '../../stores/uiStore.js';
 import { logout } from '../../api/auth.js';
-import { getSites, getSite, findTradesForSite, updateSite, getApplications, getPaymentApprovalsCount, getGradableTrades, getSiteDepositSummary, getPendingDeposits, updateRateComment, deleteRateComment } from '../../api/contractor.js';
+import { getSites, getSite, updateSite, getApplications, getPaymentApprovalsCount, getGradableTrades, getSiteDepositSummary, getPendingDeposits, updateRateComment, deleteRateComment } from '../../api/contractor.js';
 import { TRADE_PROFESSIONALITIES } from '../../constants/trades.js';
 import useTradeRate from '../../hooks/useTradeRate.js';
 import ContractorInfoModal from '../../components/contractor/ContractorInfoModal.jsx';
@@ -17,6 +17,8 @@ import RateCommentModal from '../../components/shared/RateCommentModal.jsx';
 import SiteMessagesModal from '../../components/contractor/SiteMessagesModal.jsx';
 import useLiveStore from '../../stores/liveStore.js';
 import useDirectChatUnread from '../../hooks/useDirectChatUnread.js';
+import { runTradeSearch, lastSearchOf, sliderDistance, sliderLimit, searchUnit } from '../../utils/savedSearch.js';
+import NewMatchesBanner from '../../components/shared/NewMatchesBanner.jsx';
 import Tip, { InfoTip } from '../../components/shared/Tip.jsx';
 
 const content = {
@@ -644,8 +646,9 @@ function TradeSearchBar({ tradeTypes, tradeFilter, setTradeFilter, onSearch, lan
 
 // ── Shared filters panel ─────────────────────────────────────────────────────
 function DistancePanel({ unit, setUnit, distance, setDistance, maxRate, setMaxRate, minRating, setMinRating, t }) {
-  const kmValue     = Math.round(distance * 1.609);
-  const displayDist = unit === 'mi' ? `${distance} mi` : `${kmValue} km`;
+  // The radius that is searched: the slider's number in the chosen unit. (With
+  // km it used to show the number converted — "40 km" — while 25 km was searched.)
+  const displayDist = `${distance} ${unit}`;
   const rateLabel   = maxRate >= MAX_RATE ? 'Any rate' : `Up to $${maxRate}/hr`;
   const rateActive  = maxRate < MAX_RATE;
   const ratePct     = (maxRate / MAX_RATE) * 100;
@@ -764,10 +767,14 @@ export default function ContractorDashboard() {
   const [openModal,    setOpenModal]    = useState(null);
   const [sites,        setSites]        = useState([]);
   const [sitesLoading, setSitesLoading] = useState(false);
-  const [unit,         setUnit]         = useState('mi');
-  const [distance,     setDistance]     = useState(25);
-  const [maxRate,      setMaxRate]      = useState(MAX_RATE);
-  const [minRating,    setMinRating]    = useState(0);
+  // The search filters start as they were in this contractor's last search —
+  // "Refine search" on an empty results page comes back here, and used to find
+  // every filter back at its default.
+  const [lastSearch] = useState(() => lastSearchOf('trades'));
+  const [unit,         setUnit]         = useState(searchUnit(lastSearch?.unit));
+  const [distance,     setDistance]     = useState(sliderDistance(lastSearch?.distance));
+  const [maxRate,      setMaxRate]      = useState(sliderLimit(lastSearch?.maxRate, MAX_RATE, MAX_RATE));
+  const [minRating,    setMinRating]    = useState(sliderLimit(lastSearch?.minRating, 0, 5));
   const [findingFor,   setFindingFor]   = useState(null); // { siteId, trade } while search is in-flight
   const [manageSite,   setManageSite]   = useState(null);
   const [photoSite,    setPhotoSite]    = useState(null);
@@ -784,7 +791,9 @@ export default function ContractorDashboard() {
   const [gradableTrades,       setGradableTrades]       = useState(null); // null = modal closed
   const [gradableTradesCount,  setGradableTradesCount]  = useState(0);    // for badge
   const [gradeLoading,         setGradeLoading]         = useState(false);
-  const [tradeFilter,          setTradeFilter]          = useState('');
+  // … and so does the trade typed into Quick Search
+  const [tradeFilter,          setTradeFilter]          = useState(
+    lastSearch?.directSearch && TRADE_PROFESSIONALITIES.includes(lastSearch.trade) ? lastSearch.trade : '');
   const [rateCommentEdit,      setRateCommentEdit]      = useState(null); // { siteId, tradeName, text }
   const [messagesSite,         setMessagesSite]         = useState(null); // site whose messages modal is open
 
@@ -889,8 +898,7 @@ export default function ContractorDashboard() {
     setSelection(trade ? { siteId, trade } : null);
   };
 
-  const kmValue     = Math.round(distance * 1.609);
-  const displayDist = unit === 'mi' ? `${distance} mi` : `${kmValue} km`;
+  const displayDist = `${distance} ${unit}`;   // the radius that is searched
 
   useEffect(() => {
     refreshApplicationCount();
@@ -962,10 +970,13 @@ export default function ContractorDashboard() {
   const handleSearchForTrade = (query) => {
     if (!query) return;
     const trade = TRADE_PROFESSIONALITIES.find((t) => t.toLowerCase() === query.toLowerCase());
-    const site  = trade && sites.find((s) => s.tradesNeeded?.some((tr) => tr.name === trade));
+    // Search near the project that needs this trade — or, when none of them
+    // lists it, near the first project. (A real trade that no project listed
+    // used to be answered with "There is no such profession".)
+    const site  = trade && (sites.find((s) => s.tradesNeeded?.some((tr) => tr.name === trade)) ?? sites[0]);
     if (site) return handleFind(site, trade, true);
 
-    // Unknown trade, or no project of this contractor needs it
+    // Unknown trade (the search bar is only shown when there is a project to search near)
     Swal.fire({
       icon:  'error',
       title: lang === 'es' ? 'Oficio no encontrado' : 'Trade not found',
@@ -987,21 +998,22 @@ export default function ContractorDashboard() {
     setSelection(null);
     setFindingFor({ siteId: site._id, trade });
     try {
-      const data = await findTradesForSite(site._id, trade, distance, unit, maxRate < MAX_RATE ? maxRate : null, minRating > 0 ? minRating : null);
-      navigate('/dashboard/contractor/trade-search', {
-        state: {
-          results:      data.results,
-          siteName:     site.name,
-          siteAddress:  site.address,
-          siteId:       site._id,
-          trade,
-          tradeEntry,
-          requiredDate: directSearch ? null : (data.requiredDate ?? null),
-          unit,
-          mySiteNames:  sites.map((s) => s.name),
-          directSearch,
-        },
+      // Runs the search and remembers it as this contractor's last search —
+      // the app then checks once an hour whether anyone new matches it
+      const { path, state } = await runTradeSearch({
+        siteId:      site._id,
+        siteName:    site.name,
+        siteAddress: site.address,
+        trade,
+        tradeEntry,
+        distance,
+        unit,
+        maxRate:     maxRate < MAX_RATE ? maxRate : null,
+        minRating:   minRating > 0 ? minRating : null,
+        directSearch,
+        mySiteNames: sites.map((s) => s.name),
       });
+      navigate(path, { state });
     } catch (err) {
       const noLocation = err?.response?.status === 422;
       alert(noLocation
@@ -1263,6 +1275,9 @@ export default function ContractorDashboard() {
       </nav>
 
       <main className="max-w-6xl mx-auto px-3 sm:px-6 py-6 sm:py-10">
+
+        {/* Someone new matches the last search (checked once an hour) */}
+        <NewMatchesBanner className="mb-6" />
 
         {/* Missing-hours banner — approved bookings whose deposit can't be calculated
             because the project's trade has no job hours (saved before hours were mandatory) */}

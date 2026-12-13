@@ -45,7 +45,7 @@ function captureRegister(answer = {}) {
 }
 
 const addressInput = () => screen.getByPlaceholderText('123 Main St');
-const rateInput    = () => screen.getByPlaceholderText('0.00');
+const rateInput    = () => screen.getByPlaceholderText('0');   // whole dollars since the rate became an Int32
 const zipInput     = () => screen.getByPlaceholderText('10001');
 const sharingSwitch = () => screen.getByRole('button', { name: /allow location sharing/i });
 const form = () => document.querySelector('form');
@@ -53,7 +53,7 @@ const form = () => document.querySelector('form');
 /** Everything except the address and the rate. */
 async function fillTheRest(user) {
   await user.type(screen.getByPlaceholderText('John Smith'), 'John Smith');
-  const emails = screen.getAllByPlaceholderText('you@gmail.com');
+  const emails = screen.getAllByPlaceholderText('you@example.com');
   await user.type(emails[0], 'john@smith.test');
   await user.type(emails[1], 'john@smith.test');
   await user.type(screen.getByPlaceholderText('+1 (555) 000-0000'), '5550100');
@@ -186,7 +186,7 @@ describe('N20 — the user is told when the address could not be found', () => {
 });
 
 describe('N21 — hourly rate between $1 and $1,000', () => {
-  it.each(['0.001', '0.5', '1000.5', '12.345'])('%s is refused on the form; nothing is sent', async (rate) => {
+  it.each(['0.001', '0.5', '1000.5', '12.345', '62.5'])('%s is refused on the form; nothing is sent', async (rate) => {
     const seen = captureRegister();
     const user = userEvent.setup();
     renderWithProviders(<TradeRegister />);

@@ -1,12 +1,13 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
-import { getMe, updateSchedule, findJobs, requestReschedule, removeBooking, getTradeChatBySite, getTradeDirectChat, uploadChatFile as tradeUploadChatFile, checkWorkLog, getDepositStatus, getScheduleBookings } from '../../api/trade.js';
+import { getMe, updateSchedule, requestReschedule, removeBooking, getTradeChatBySite, getTradeDirectChat, uploadChatFile as tradeUploadChatFile, checkWorkLog, getDepositStatus, getScheduleBookings } from '../../api/trade.js';
 import useUIStore from '../../stores/uiStore.js';
 import useAuthStore from '../../stores/authStore.js';
 import { toast } from '../../utils/toast.js';
 import ChatPanel from '../shared/ChatPanel.jsx';
 import useMediaQuery, { DESKTOP_QUERY } from '../../hooks/useMediaQuery.js';
+import { runJobSearch, lastSearchOf, sliderDistance, sliderLimit, searchUnit } from '../../utils/savedSearch.js';
 import WorkingHoursModal from './WorkingHoursModal.jsx';
 import useLiveStore from '../../stores/liveStore.js';
 import Intro from '../shared/Intro.jsx';
@@ -107,7 +108,7 @@ const content = {
     findJob:      'Find a Job',
     within:       'within',
     searching:    'Searching…',
-    noJobs:       'No open jobs found in this area for your trade.',
+    searchFailed: 'The job search failed. Please try again.',
     noLocation:   'We could not find your address on the map. Open Trade Info, check your address and press Save — or turn on Location Sharing there.',
     jobsFound:    (n, trade) => `${n} open job${n !== 1 ? 's' : ''} for ${trade}`,
     budget:       'Budget',
@@ -158,7 +159,7 @@ const content = {
     findJob:      'Buscar Trabajo',
     within:       'en',
     searching:    'Buscando…',
-    noJobs:       'No hay trabajos disponibles en esta área para tu oficio.',
+    searchFailed: 'La búsqueda de trabajos falló. Inténtalo de nuevo.',
     noLocation:   'No pudimos encontrar tu dirección en el mapa. Abre Info del Profesional, revisa tu dirección y pulsa Guardar — o activa Compartir Ubicación allí.',
     jobsFound:    (n, trade) => `${n} trabajo${n !== 1 ? 's' : ''} abierto${n !== 1 ? 's' : ''} para ${trade}`,
     budget:       'Presupuesto',
@@ -304,10 +305,13 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
   const [saving,   setSaving]   = useState(false);
   const [saved,    setSaved]    = useState(false);
 
-  const [unit,      setUnit]      = useState('mi');
-  const [distance,  setDistance]  = useState(25);
-  const [minGrade,  setMinGrade]  = useState(0); // 0 = any contractor rating
-  const [siteType,  setSiteType]  = useState(null); // null = any project type
+  // The job filters start as they were in this trade pro's last search, so
+  // "Refine search" on an empty results page comes back to them
+  const [lastSearch] = useState(() => lastSearchOf('jobs'));
+  const [unit,      setUnit]      = useState(searchUnit(lastSearch?.unit));
+  const [distance,  setDistance]  = useState(sliderDistance(lastSearch?.distance));
+  const [minGrade,  setMinGrade]  = useState(sliderLimit(lastSearch?.minGrade, 0, 5)); // 0 = any contractor rating
+  const [siteType,  setSiteType]  = useState(['residential', 'commercial'].includes(lastSearch?.siteType) ? lastSearch.siteType : null); // null = any project type
 
   const [jobsLoading,  setJobsLoading]  = useState(false);
   const [jobError,     setJobError]     = useState('');
@@ -423,24 +427,19 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
     setJobsLoading(true);
     setJobError('');
     try {
-      const data = await findJobs(distance, unit, minGrade > 0 ? minGrade : null, siteType);
+      // Runs the search and remembers it as this trade pro's last search —
+      // the app then checks once an hour whether a new job matches it
+      const { data, path, state } = await runJobSearch({ distance, unit, minGrade: minGrade > 0 ? minGrade : null, siteType });
       // Mark required dates orange on the calendar (visible when user returns)
       const reqDates = new Set(data.results.map(r => r.tradeEntry?.requiredDate).filter(Boolean));
       setPendingDates(reqDates);
       // Navigate to the job results page
-      navigate('/dashboard/trade/jobs', {
-        state: {
-          results:    data.results,
-          trade:      data.professionality,
-          hourlyRate: data.hourlyRate ?? null,
-          unit,
-        },
-      });
+      navigate(path, { state });
     } catch (err) {
       if (err?.response?.data?.message === 'no_location') {
         setJobError(t.noLocation);
       } else {
-        setJobError(t.noJobs);
+        setJobError(t.searchFailed);
       }
     } finally {
       setJobsLoading(false);
@@ -626,8 +625,9 @@ export default function TradeSchedule({ initialBusyDays = [], initialBookings = 
     finally { setSaving(false); }
   }, [busyDays]);
 
-  const kmValue    = Math.round(distance * 1.609);
-  const displayDist = unit === 'mi' ? `${distance} mi` : `${kmValue} km`;
+  // The radius that is searched: the slider's number in the chosen unit. (With
+  // km it used to show the number converted — "40 km" — while 25 km was searched.)
+  const displayDist = `${distance} ${unit}`;
 
   return (
     <div className="w-full max-w-2xl mx-auto space-y-6">

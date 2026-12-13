@@ -21,6 +21,13 @@ export const findJobs        = (distance, unit, minGrade = null, siteType = null
   if (siteType) params.set('siteType', siteType);
   return api.get(`/trade/find-jobs?${params.toString()}`).then(r => r.data);
 };
+// The hourly check of the last job search: only the ids that match now (utils/savedSearch.js)
+export const watchJobs       = (distance, unit, minGrade = null, siteType = null) => {
+  const params = new URLSearchParams({ distance, unit, today: localToday(), watch: 1 });
+  if (minGrade) params.set('minGrade', minGrade);
+  if (siteType) params.set('siteType', siteType);
+  return api.get(`/trade/find-jobs?${params.toString()}`).then(r => r.data);
+};
 export const applyToJob       = (siteId, lang, date, workers_no = 1) => api.post(`/trade/jobs/${siteId}/apply`, { lang, date, workers_no, today: localToday() }).then(r => r.data);
 export const requestReschedule = (siteId, newDate)   => api.post('/trade/reschedule', { siteId, newDate }).then(r => r.data);
 export const removeBooking     = (siteId)            => api.delete('/trade/bookings', { data: { siteId } }).then(r => r.data);

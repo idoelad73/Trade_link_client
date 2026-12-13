@@ -24,7 +24,7 @@ const content = {
       subtitle: 'Sign in to your contractor account',
       accent: 'amber',
     },
-    email:       'Gmail Address',
+    email:       'Email',
     password:    'Password',
     remember:    'Remember me',
     forgot:      'Forgot password?',
@@ -55,7 +55,7 @@ const content = {
       subtitle: 'Inicia sesión en tu cuenta de contratista',
       accent: 'amber',
     },
-    email:      'Correo Gmail',
+    email:      'Correo electrónico',
     password:   'Contraseña',
     remember:   'Recordarme',
     forgot:     '¿Olvidaste tu contraseña?',
@@ -194,7 +194,7 @@ export default function LoginModal() {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@gmail.com"
+                placeholder="you@example.com"
                 className={inputCls}
               />
             </div>

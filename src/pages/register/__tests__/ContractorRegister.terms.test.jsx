@@ -42,7 +42,7 @@ async function fillRequiredFields(user) {
   await user.type(screen.getByPlaceholderText('123 Main St, New York, NY 10001'), '1 Main St, New York, NY');
 
   // Email and confirm-email share a placeholder.
-  const emails = screen.getAllByPlaceholderText('company@gmail.com');
+  const emails = screen.getAllByPlaceholderText('you@company.com');
   await user.type(emails[0], email);
   await user.type(emails[1], email);
 

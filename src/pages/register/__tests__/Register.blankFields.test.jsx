@@ -42,7 +42,7 @@ function captureTrade() {
 
 async function fillTrade(user, { fullName = 'John Smith', phone = '5550100' } = {}) {
   await user.type(screen.getByPlaceholderText('John Smith'), fullName);
-  const emails = screen.getAllByPlaceholderText('you@gmail.com');
+  const emails = screen.getAllByPlaceholderText('you@example.com');
   await user.type(emails[0], 'john@smith.test');
   await user.type(emails[1], 'john@smith.test');
   await user.type(screen.getByPlaceholderText('+1 (555) 000-0000'), phone);
@@ -53,7 +53,7 @@ async function fillTrade(user, { fullName = 'John Smith', phone = '5550100' } = 
   await user.selectOptions(trade, 'Electrician');
   await user.selectOptions(workType, 'self_employed');
   await user.type(screen.getByPlaceholderText('10001'), '10001');
-  await user.type(screen.getByPlaceholderText('0.00'), '50');
+  await user.type(screen.getByPlaceholderText('0'), '50');   // the hourly rate (whole dollars)
   for (const box of screen.getAllByRole('checkbox')) await user.click(box);   // Stripe agreement + Terms of Use
 }
 
@@ -106,7 +106,7 @@ async function fillContractor(user, { companyName = 'Smith Construction LLC', ph
   await user.type(screen.getByPlaceholderText('Smith Construction LLC'), companyName);
   await user.type(screen.getByPlaceholderText('+1 (555) 000-0000'), phone);
   await user.type(screen.getByPlaceholderText('123 Main St, New York, NY 10001'), address);
-  const emails = screen.getAllByPlaceholderText('company@gmail.com');
+  const emails = screen.getAllByPlaceholderText('you@company.com');
   await user.type(emails[0], 'owner@smith.test');
   await user.type(emails[1], 'owner@smith.test');
   const pwds = document.querySelectorAll('input[type="password"]');

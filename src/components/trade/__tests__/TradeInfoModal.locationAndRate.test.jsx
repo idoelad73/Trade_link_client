@@ -139,8 +139,32 @@ describe('N18 — the Location Sharing switch is part of the form', () => {
   });
 });
 
+describe('Hourly rate 0 = no rate set (the rate is an Int32 with default 0)', () => {
+  it('the profile shows "—", not "$0/hr"', async () => {
+    wire({ ...TRADE, hourlyRate: 0 });
+    renderWithProviders(<TradeInfoModal onClose={() => {}} />);
+    await screen.findByRole('button', { name: /update details/i });
+    expect(screen.queryByText(/\$0/)).not.toBeInTheDocument();
+  });
+
+  it('a real rate is shown', async () => {
+    wire();
+    renderWithProviders(<TradeInfoModal onClose={() => {}} />);
+    await screen.findByRole('button', { name: /update details/i });
+    expect(screen.getByText('$50')).toBeInTheDocument();
+  });
+
+  it('the edit form starts with an empty rate field, not "0"', async () => {
+    wire({ ...TRADE, hourlyRate: 0 });
+    const user = userEvent.setup();
+    await openEdit(user);
+    expect(rateInput()).toHaveValue(null);
+  });
+});
+
 describe('N21 — hourly rate between $1 and $1,000', () => {
-  it.each(['0.001', '0.5', '1000.5', '12.345'])('%s is refused; nothing is sent', async (rate) => {
+  // '62.50' and '75.5': the rate is whole dollars since it became an Int32
+  it.each(['0.001', '0.5', '1000.5', '12.345', '62.50', '75.5'])('%s is refused; nothing is sent', async (rate) => {
     wire();
     const user = userEvent.setup();
     await openEdit(user);
@@ -168,9 +192,9 @@ describe('N21 — hourly rate between $1 and $1,000', () => {
     const user = userEvent.setup();
     await openEdit(user);
     await user.clear(rateInput());
-    await user.type(rateInput(), '62.50');
+    await user.type(rateInput(), '62');
     await save(user);
     await waitFor(() => expect(seen.saves).toHaveLength(1));
-    expect(Number(seen.saves[0].hourlyRate)).toBe(62.5);
+    expect(Number(seen.saves[0].hourlyRate)).toBe(62);
   });
 });

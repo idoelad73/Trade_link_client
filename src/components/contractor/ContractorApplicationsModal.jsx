@@ -27,6 +27,12 @@ const content = {
     intro:           'Trade pros who applied to your projects, offered workers or asked to move a date — review each one and approve or decline.',
     approveTip:      'Books this pro for the proposed date on your project.',
     approveOfferTip: 'Confirms these workers for the date; a direct request then asks for the refundable deposit.',
+    depositDue:      (amount) => `Deposit of $${Number(amount).toFixed(2)} not paid yet — the booking is not final until it is.`,
+    payDeposit:      'Pay deposit',
+    payDepositTip:   'Opens the payment window for this booking\'s refundable deposit.',
+    depositPaid:     '✓ Deposit paid — booked',
+    rateChanged:     (name, from, to) => `The hourly rate changed since you sent the request: ${name} charged $${from}/hr then and charges $${to}/hr now. Approving accepts the new rate.`,
+    rateSet:         (name, to) => `${name} had no hourly rate when you sent the request. Their rate is now $${to}/hr. Approving accepts this rate.`,
     approveResTip:   'Moves this job to the new date the pro asked for.',
     declineResTip:   'Keeps the original date and tells the pro the change was declined.',
   },
@@ -49,6 +55,12 @@ const content = {
     intro:           'Profesionales que se postularon a tus proyectos, ofrecieron trabajadores o pidieron cambiar una fecha: revisa cada uno y apruébalo o recházalo.',
     approveTip:      'Reserva a este profesional para la fecha propuesta en tu proyecto.',
     approveOfferTip: 'Confirma estos trabajadores para la fecha; en una solicitud directa luego se pide el depósito reembolsable.',
+    depositDue:      (amount) => `Depósito de $${Number(amount).toFixed(2)} sin pagar — la reserva no es definitiva hasta pagarlo.`,
+    payDeposit:      'Pagar depósito',
+    payDepositTip:   'Abre la ventana de pago del depósito reembolsable de esta reserva.',
+    depositPaid:     '✓ Depósito pagado — reservado',
+    rateChanged:     (name, from, to) => `La tarifa por hora cambió desde que enviaste la solicitud: ${name} cobraba $${from}/h y ahora cobra $${to}/h. Al aprobar aceptas la nueva tarifa.`,
+    rateSet:         (name, to) => `${name} no tenía tarifa por hora cuando enviaste la solicitud. Su tarifa ahora es $${to}/h. Al aprobar aceptas esta tarifa.`,
     approveResTip:   'Mueve este trabajo a la nueva fecha que pidió el profesional.',
     declineResTip:   'Mantiene la fecha original y avisa al profesional que se rechazó el cambio.',
   },
@@ -375,7 +387,7 @@ export default function ContractorApplicationsModal({ onClose, onApproved, asPag
                           <p className="text-sm font-extrabold text-violet-700">⏱ {totalHours}h</p>
                         </div>
                       )}
-                      {rate != null && (
+                      {rate > 0 && (
                         <div className="bg-slate-50 border border-slate-100 rounded-xl px-3 py-2">
                           <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-0.5">Hourly Rate</p>
                           <p className="text-sm font-extrabold text-slate-700">💵 ${rate}/hr</p>
@@ -404,12 +416,62 @@ export default function ContractorApplicationsModal({ onClose, onApproved, asPag
                       </div>
                     )}
 
+                    {/* The trade pro's rate is not the one the contractor saw when
+                        they asked: that is why this offer waits for them. */}
+                    {!isApproved && offer.rateChange && (
+                      <div role="alert" className="mx-4 mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2">
+                        <p className="text-xs font-semibold text-amber-800">
+                          ⚠️ {offer.rateChange.from > 0
+                            ? t.rateChanged(offer.tradePro?.fullName ?? '—', offer.rateChange.from, offer.rateChange.to)
+                            : t.rateSet(offer.tradePro?.fullName ?? '—', offer.rateChange.to)}
+                        </p>
+                      </div>
+                    )}
+
                     {/* Approve button — only while the offer is still pending */}
                     <div className="px-4 pb-4">
                       {isApproved ? (
+                        <>
                         <p className="text-center text-xs font-semibold text-emerald-600 bg-emerald-50 border border-emerald-200 rounded-xl py-2">
                           ✓ {workers} worker{workers !== 1 ? 's' : ''} confirmed
                         </p>
+                        {/* Confirmed, but the deposit is not paid: say so and let
+                            the contractor pay right here. A booking the trade pro
+                            agreed to as asked arrives already confirmed, so this is
+                            the first thing the contractor sees of it. */}
+                        {offer.nextStep === 'deposit' && offer.min_deposit > 0 && (
+                          <div role="alert" className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 flex items-center gap-2">
+                            <p className="flex-1 text-xs font-semibold text-amber-700">💳 {t.depositDue(offer.min_deposit)}</p>
+                            <Tip text={t.payDepositTip}>
+                            <button
+                              type="button"
+                              onClick={() => (isDirect
+                                ? setDepositData({
+                                    messageId: String(offer._id),
+                                    siteName:  offer.tradePro?.fullName ?? 'Direct Request',
+                                    total:     offer.min_deposit,
+                                    rows: [{
+                                      messageId:       String(offer._id),
+                                      tradeProName:    offer.tradePro?.fullName ?? '—',
+                                      professionality: offer.tradePro?.professionality ?? '—',
+                                      min_deposit:     offer.min_deposit,
+                                      workers,
+                                      hourlyRate:      rate,
+                                      totalHours,
+                                    }],
+                                  })
+                                : offerProjectDeposit(String(offer.site?._id ?? ''), 0))}
+                              className="flex-shrink-0 text-xs font-bold px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-white shadow-sm transition active:scale-95"
+                            >
+                              {t.payDeposit}
+                            </button>
+                            </Tip>
+                          </div>
+                        )}
+                        {offer.nextStep === 'booked' && (
+                          <p className="mt-2 text-center text-xs font-semibold text-emerald-700">{t.depositPaid}</p>
+                        )}
+                        </>
                       ) : (
                       <Tip text={t.approveOfferTip} block>
                       <button

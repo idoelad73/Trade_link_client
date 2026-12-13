@@ -27,6 +27,8 @@ const content = {
     loading:    'Loading calendar…',
     error:      'Failed to load calendar.',
     sendError:  'Failed to send. Please try again.',
+    tradeGone:  (trade) => `This project no longer lists ${trade}. Add the trade to the project again, or use Quick Search.`,
+    projectGone: 'This project was not found. It may have been deleted.',
     confirm: {
       title:    'Send Availability Request?',
       body:     () => `You're about to send a request to this professional for:`,
@@ -67,6 +69,8 @@ const content = {
     loading:    'Cargando calendario…',
     error:      'Error al cargar el calendario.',
     sendError:  'Error al enviar. Inténtalo de nuevo.',
+    tradeGone:  (trade) => `Este proyecto ya no incluye ${trade}. Agrega el oficio al proyecto de nuevo o usa la Búsqueda Rápida.`,
+    projectGone: 'No se encontró este proyecto. Puede que haya sido eliminado.',
     confirm: {
       title:    '¿Enviar solicitud de disponibilidad?',
       body:     () => `Estás a punto de enviar una solicitud para:`,
@@ -208,6 +212,11 @@ export default function TradeCalendarModal({ tradeId, siteName, siteAddress, sit
         setSendError('All worker slots are now filled for this date.');
       } else if (data?.tooMany) {
         setSendError(`Only ${data.workersLeft} slot(s) remaining — reduce your worker count.`);
+      } else if (data?.code === 'trade_not_on_project') {
+        // The trade was removed from the project after this search was made
+        setSendError(t.tradeGone(tradeName));
+      } else if (data?.code === 'project_not_found') {
+        setSendError(t.projectGone);
       } else {
         setSendError(t.sendError);
       }

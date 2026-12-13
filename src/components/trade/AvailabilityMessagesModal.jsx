@@ -32,6 +32,16 @@ const content = {
     appliedTo:       'Applied to',
     appliedDate:     'Requested Start',
     approveToast:    (company) => `✅ Availability confirmed — message sent back to ${company}`,
+    approveToastDeposit: (company) => `✅ Booked — ${company} is now asked to pay the deposit`,
+    approveToastRate: (company) => `✅ Sent — your hourly rate is not the one ${company} saw when they asked, so they confirm your rate before the booking is final`,
+    approveFailed:   'Could not approve this request. Please try again.',
+    // What an answered request is waiting for now
+    nextStep: {
+      confirm:   '⏳ Next step: the contractor confirms your workers.',
+      deposit:   '⏳ Next step: the contractor pays the deposit. You can log your hours once it is paid.',
+      no_amount: '⏳ Next step: the contractor pays the deposit. You can log your hours once it is paid.',
+      booked:    '✅ Deposit paid — this job is booked.',
+    },
     alreadyScheduled: 'Already scheduled for that day',
     intro:           "Job requests from contractors and updates on your applications — approve a request to confirm you're available that day.",
     tipApprove:      "Confirms you're free on this date; next you choose how many workers you're sending.",
@@ -64,6 +74,15 @@ const content = {
     appliedTo:       'Solicitado a',
     appliedDate:     'Inicio Solicitado',
     approveToast:    (company) => `✅ Disponibilidad confirmada — mensaje enviado a ${company}`,
+    approveToastDeposit: (company) => `✅ Reservado — ahora se le pide el depósito a ${company}`,
+    approveToastRate: (company) => `✅ Enviado — tu tarifa por hora no es la que ${company} vio al preguntar, así que confirma tu tarifa antes de que la reserva sea definitiva`,
+    approveFailed:   'No se pudo aprobar esta solicitud. Inténtalo de nuevo.',
+    nextStep: {
+      confirm:   '⏳ Siguiente paso: el contratista confirma tus trabajadores.',
+      deposit:   '⏳ Siguiente paso: el contratista paga el depósito. Podrás registrar tus horas cuando esté pagado.',
+      no_amount: '⏳ Siguiente paso: el contratista paga el depósito. Podrás registrar tus horas cuando esté pagado.',
+      booked:    '✅ Depósito pagado — este trabajo está reservado.',
+    },
     alreadyScheduled: 'Ya tienes trabajo ese día',
     intro:           'Solicitudes de trabajo de contratistas y novedades de tus postulaciones — aprueba una solicitud para confirmar que estás disponible ese día.',
     tipApprove:      'Confirma que estás libre en esta fecha; luego eliges cuántos trabajadores envías.',
@@ -145,14 +164,27 @@ export default function AvailabilityMessagesModal({ onClose, onApproved, asPage 
     setWorkersModal(null);
     setApproving(msg._id);
     try {
-      await approveMessage(msg._id, w);
+      const result = await approveMessage(msg._id, w);
+      // The server says what the booking waits for now: the contractor's
+      // confirmation, or (same number of workers as asked) the deposit at once
       setMessages((prev) =>
-        prev.map((m) => m._id === msg._id ? { ...m, status: 'approved' } : m)
+        prev.map((m) => m._id === msg._id ? { ...m, status: 'approved', nextStep: result?.nextStep ?? m.nextStep ?? null } : m)
       );
-      toast.success(t.approveToast(msg.contractor?.companyName || 'contractor'), { duration: 5000 });
+      const company = msg.contractor?.companyName || 'contractor';
+      // The trade pro's rate is not the one the contractor asked at → the
+      // contractor confirms the new rate first; say so, or the trade pro waits
+      // for a deposit that is not being asked for yet.
+      toast.success(
+        result?.rateChanged ? t.approveToastRate(company)
+          : result?.nextStep === 'deposit' ? t.approveToastDeposit(company) : t.approveToast(company),
+        { duration: result?.rateChanged ? 9000 : 5000 },
+      );
       onApproved?.(msg.requestedDate);
     } catch (err) {
       console.error(err);
+      // It used to fail without a word. The server explains a missing hourly
+      // rate (and what to do); anything else gets a plain "try again".
+      toast.error(err?.response?.data?.code === 'no_hourly_rate' ? err.response.data.message : t.approveFailed, { duration: 9000 });
     } finally {
       setApproving(null);
     }
@@ -236,7 +268,7 @@ export default function AvailabilityMessagesModal({ onClose, onApproved, asPage 
                       <p className="font-extrabold text-slate-800 text-sm truncate">
                         {msg.site?.name || msg.sourceSite?.label || t.directRequest}
                       </p>
-                      {!msg.site && <p className="text-[11px] text-slate-400">{t.directRequestHint}</p>}
+                      {!msg.site && msg.status === 'pending' && <p className="text-[11px] text-slate-400">{t.directRequestHint}</p>}
                       {/* The street address is only sent once the contractor has confirmed the booking */}
                       {msg.site?.address && <p className="text-xs text-slate-400 truncate">📍 {msg.site.address}</p>}
                     </div>
@@ -317,6 +349,16 @@ export default function AvailabilityMessagesModal({ onClose, onApproved, asPage 
                         </div>
                       )}
                     </div>
+                  )}
+
+                  {/* What this booking is waiting for — the trade pro used to see
+                      only "Approved" and never knew why nothing happened next */}
+                  {msg.nextStep && t.nextStep[msg.nextStep] && (
+                    <p data-testid="next-step" className={`mx-4 mb-3 rounded-xl border px-3 py-2 text-xs font-semibold ${
+                      msg.nextStep === 'booked' ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-amber-50 border-amber-200 text-amber-700'
+                    }`}>
+                      {t.nextStep[msg.nextStep]}
+                    </p>
                   )}
 
                   {!isApproval && !isMyApply && msg.status === 'pending' && (() => {

@@ -58,7 +58,7 @@ const content = {
       zip: 'ZIP Code',
       hourlyRate: 'Hourly Rate',
       rateRequired: 'Please enter your hourly rate (a number above $0).',
-      rateRange: 'Your hourly rate must be between $1 and $1,000 (dollars and cents).',
+      rateRange: 'Your hourly rate must be between $1 and $1,000, in whole dollars (no cents).',
       locationMissingTitle: 'We could not find your address on the map',
       locationMissing: 'Your account is ready, but until your address is found contractors cannot see you in their search and Find Jobs will not work. Open Trade Info, check your address and press Save — or turn on Location Sharing there.',
       photo: 'Profile Photo',
@@ -76,7 +76,7 @@ const content = {
     },
     placeholders: {
       fullName: 'John Smith',
-      email: 'you@gmail.com',
+      email: 'you@example.com',
       phone: '+1 (555) 000-0000',
       address: '123 Main St',
       city: 'New York',
@@ -157,7 +157,7 @@ const content = {
       zip: 'Código Postal',
       hourlyRate: 'Tarifa por Hora',
       rateRequired: 'Ingresa tu tarifa por hora (un número mayor que $0).',
-      rateRange: 'Tu tarifa por hora debe estar entre $1 y $1,000 (dólares y centavos).',
+      rateRange: 'Tu tarifa por hora debe estar entre $1 y $1,000, en dólares enteros (sin centavos).',
       locationMissingTitle: 'No pudimos encontrar tu dirección en el mapa',
       locationMissing: 'Tu cuenta está lista, pero hasta que se encuentre tu dirección los contratistas no te verán en su búsqueda y Buscar Trabajos no funcionará. Abre Info del Profesional, revisa tu dirección y pulsa Guardar — o activa Compartir Ubicación allí.',
       photo: 'Foto de Perfil',
@@ -175,7 +175,7 @@ const content = {
     },
     placeholders: {
       fullName: 'Juan García',
-      email: 'tu@gmail.com',
+      email: 'tu@ejemplo.com',
       phone: '+1 (555) 000-0000',
       address: 'Calle Principal 123',
       city: 'Miami',
@@ -821,11 +821,11 @@ export default function TradeRegister() {
                 type="number"
                 min="1"
                 max="1000"
-                step="0.01"
+                step="1"
                 required
                 value={form.hourlyRate}
                 onChange={set('hourlyRate')}
-                placeholder="0.00"
+                placeholder="0"
               />
             </div>
           </div>

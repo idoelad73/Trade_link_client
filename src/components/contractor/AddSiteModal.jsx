@@ -78,6 +78,8 @@ const content = {
       hoursHint:  'Total hours',
       jobHoursHint: 'Job hours (for the deposit)',
       hoursNote:  'Hours are required — the deposit is workers × hourly rate × hours.',
+      // Shown with "Total Amount": why the hours are still asked for
+      hoursNoteAmount: 'Hours are required even with a total amount. The amount is the most you will pay for this trade; the deposit depends on the trade pro you book: workers × their hourly rate × these hours.',
       errAmount:  `Enter a maximum amount of at least $${MIN_AMOUNT}, or choose Total Hours.`,
       errHours:   'Enter the job hours — they are needed to calculate the deposit.',
       errWorkers: 'Enter the number of workers (at least 1).',
@@ -144,6 +146,7 @@ const content = {
       hoursHint:  'Total de horas',
       jobHoursHint: 'Horas del trabajo (para el depósito)',
       hoursNote:  'Las horas son obligatorias — el depósito es trabajadores × tarifa por hora × horas.',
+      hoursNoteAmount: 'Las horas son obligatorias también con un monto total. El monto es lo máximo que pagarás por este oficio; el depósito depende del profesional que contrates: trabajadores × su tarifa por hora × estas horas.',
       errAmount:  `Ingresa un monto máximo de al menos $${MIN_AMOUNT}, o elige Horas Totales.`,
       errHours:   'Ingresa las horas del trabajo — se necesitan para calcular el depósito.',
       errWorkers: 'Ingresa el número de trabajadores (al menos 1).',
@@ -544,7 +547,7 @@ export default function AddSiteModal({ onClose, onCreated }) {
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); confirmBudget(); } }}
                 />
               </div>
-              <p className="text-[11px] text-slate-400 mb-3"><span className="text-red-400">*</span> {tb.hoursNote}</p>
+              <p className="text-[11px] text-slate-400 mb-3"><span className="text-red-400">*</span> {budgetType === 'amount' ? tb.hoursNoteAmount : tb.hoursNote}</p>
 
               {/* Workers needed */}
               <div className="relative mb-5">
