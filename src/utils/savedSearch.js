@@ -1,7 +1,8 @@
 import { findTradesForSite, watchTradesForSite } from '../api/contractor.js';
 import { findJobs, watchJobs } from '../api/trade.js';
-import useSearchWatchStore from '../stores/searchWatchStore.js';
+import useSearchWatchStore, { reloadSearchWatch } from '../stores/searchWatchStore.js';
 import useAuthStore from '../stores/authStore.js';
+import { withTabLock } from './tabLock.js';
 
 /**
  * Running a search, remembering it, and asking later whether anyone new
@@ -14,6 +15,11 @@ import useAuthStore from '../stores/authStore.js';
 export const HOUR_MS      = 60 * 60 * 1000;   // how often the last search is checked again
 export const MAX_DISTANCE = 200;              // the largest radius the search slider offers
 export const MIN_DISTANCE = 5;                // … and the smallest
+
+// Every search that is run gets its own id — so a results page can tell
+// whether ITS search is still the one being watched (hooks/useSearchWatched.js),
+// and the answer of a check is never written onto a different, newer search.
+const newSearchId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 export const currentUserId = (state = useAuthStore.getState()) =>
   (state.isAuthenticated && (state.user?._id ?? state.user?.id)) || null;
@@ -51,7 +57,7 @@ export const searchUnit = (value) => (value === 'km' ? 'km' : 'mi');
  */
 export async function runTradeSearch(search) {
   const data = await findTradesForSite(search.siteId, search.trade, search.distance, search.unit, search.maxRate, search.minRating);
-  const saved = { ...search, kind: 'trades' };
+  const saved = { ...search, kind: 'trades', id: newSearchId() };
   useSearchWatchStore.getState().saveSearch(currentUserId(), saved, (data.results ?? []).map((p) => p._id));
   return {
     data,
@@ -81,38 +87,65 @@ export async function runTradeSearch(search) {
  */
 export async function runJobSearch(search) {
   const data = await findJobs(search.distance, search.unit, search.minGrade, search.siteType);
-  const saved = { ...search, kind: 'jobs', trade: data.professionality ?? '' };
+  const saved = { ...search, kind: 'jobs', trade: data.professionality ?? '', id: newSearchId() };
   useSearchWatchStore.getState().saveSearch(currentUserId(), saved, (data.results ?? []).map((j) => j._id));
   return {
     data,
     path: '/dashboard/trade/jobs',
-    state: { results: data.results ?? [], trade: data.professionality, hourlyRate: data.hourlyRate ?? null, unit: search.unit },
+    state: {
+      results: data.results ?? [], trade: data.professionality, hourlyRate: data.hourlyRate ?? null, unit: search.unit,
+      search:  saved,   // the search itself — the page shows whether it is the one being watched
+    },
   };
 }
 
 /** Runs the saved search again, whichever kind it is. */
 export const runSavedSearch = (search) => (search?.kind === 'jobs' ? runJobSearch(search) : runTradeSearch(search));
 
+const entryOf = (userId) => (userId ? useSearchWatchStore.getState().byUser?.[userId] : null) ?? null;
+// Two searches are "the same one" when they carry the same id (older saved
+// searches have none: then the same object content)
+const sameSearch = (a, b) => !!a && !!b && (a.id || b.id ? a.id === b.id : JSON.stringify(a) === JSON.stringify(b));
+
 /**
  * The hourly check: asks the server who matches the user's last search NOW.
- * → how many of them are new since the search (0 when nothing is saved).
+ * → how many of them are new since the search (0 when nothing is saved, when
+ *   it is not due, or when another tab has just made the check).
  * Never throws: a failed check is simply tried again an hour later.
+ *
+ * With the app open in several tabs every tab has this timer. The check runs
+ * under a lock shared by all tabs, and each tab first reads the saved search
+ * again: the tab that comes second finds the check already made and does
+ * nothing — one request, one notification, and no old copy written back.
  */
-export async function checkSavedSearch(userId = currentUserId()) {
-  const store = useSearchWatchStore.getState();
-  const search = userId ? store.byUser[userId]?.search : null;
-  if (!search) return 0;
-  try {
-    const { ids = [] } = search.kind === 'jobs'
-      ? await watchJobs(search.distance, search.unit, search.minGrade, search.siteType)
-      : await watchTradesForSite(search.siteId, search.trade, search.distance, search.unit, search.maxRate, search.minRating);
-    return useSearchWatchStore.getState().recordCheck(userId, ids);
-  } catch (err) {
-    // The project of the search is gone → nothing left to watch
-    if (err?.response?.status === 404) useSearchWatchStore.getState().forget(userId);
-    else useSearchWatchStore.getState().skipCheck(userId);
-    return 0;
-  }
+export function checkSavedSearch(userId = currentUserId()) {
+  if (!entryOf(userId)) return Promise.resolve(0);
+  return withTabLock('tl-search-watch-check', async () => {
+    await reloadSearchWatch();                       // what the other tabs did meanwhile
+    const entry = entryOf(userId);
+    if (!entry?.search) return 0;
+    if ((entry.checkedAt ?? entry.searchedAt) + HOUR_MS > Date.now()) return 0;   // already checked
+    const search = entry.search;
+    // The answer belongs to THIS search only. If the user ran a new search
+    // while the server was answering (here or in another tab), it is dropped.
+    const stillThisSearch = async () => {
+      await reloadSearchWatch();
+      return sameSearch(entryOf(userId)?.search, search);
+    };
+    try {
+      const { ids = [] } = search.kind === 'jobs'
+        ? await watchJobs(search.distance, search.unit, search.minGrade, search.siteType)
+        : await watchTradesForSite(search.siteId, search.trade, search.distance, search.unit, search.maxRate, search.minRating);
+      if (!(await stillThisSearch())) return 0;
+      return useSearchWatchStore.getState().recordCheck(userId, ids);
+    } catch (err) {
+      if (!(await stillThisSearch())) return 0;
+      // The project of the search is gone → nothing left to watch
+      if (err?.response?.status === 404) useSearchWatchStore.getState().forget(userId);
+      else useSearchWatchStore.getState().skipCheck(userId);
+      return 0;
+    }
+  }).catch(() => 0);
 }
 
 const PER_UNIT = { mi: 1609.344, km: 1000 };

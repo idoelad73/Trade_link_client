@@ -72,7 +72,8 @@ describe('runJobSearch (trade pro)', () => {
     expect(asked[0]).toMatchObject({ distance: '30', unit: 'km', minGrade: '3', siteType: 'commercial' });
     expect(data.results).toHaveLength(1);
     expect(path).toBe('/dashboard/trade/jobs');
-    expect(state).toEqual({ results: [{ _id: 'j1' }], trade: 'Painter', hourlyRate: 50, unit: 'km' });
+    expect(state).toMatchObject({ results: [{ _id: 'j1' }], trade: 'Painter', hourlyRate: 50, unit: 'km' });
+    expect(state.search).toMatchObject({ kind: 'jobs', distance: 30, unit: 'km', minGrade: 3, siteType: 'commercial' });   // the page knows which search it shows
     expect(entry('trade1')).toMatchObject({ search: { kind: 'jobs', distance: 30, unit: 'km', minGrade: 3, siteType: 'commercial', trade: 'Painter' }, seenIds: ['j1'] });
   });
 

@@ -5,6 +5,7 @@ import RateCommentModal from '../../components/shared/RateCommentModal.jsx';
 import { getJobDateInfo, appliedJobIds } from '../../utils/jobDates.js';
 import Intro from '../../components/shared/Intro.jsx';
 import Tip from '../../components/shared/Tip.jsx';
+import useSearchWatched from '../../hooks/useSearchWatched.js';
 
 const content = {
   en: {
@@ -13,7 +14,8 @@ const content = {
     emptyTitle:    (trade) => `For now we could not find any project${trade ? ` that needs ${/^[aeiou]/i.test(trade) ? 'an' : 'a'} ${trade}` : ''} and matches your search conditions.`,
     emptyRefine:   'Please refine your search — a wider radius or fewer filters shows more projects.',
     // A new project counts whoever posts it: a contractor who just joined, or one already here
-    notify:        'You will get a notification when a new project that matches this search is posted — by a new contractor or by one already on TradeLink. We check every hour.',
+    notify:        'You will get a notification when a new project that matches this search is posted — by a new contractor or by one already on TradeLink. We check every hour. Only your latest search is watched — a new search replaces this one.',
+    notWatched:    'This search is no longer watched — only your latest search is. Search again to get notifications for it.',
     refine:        'Refine search',
     apply:         'Apply for Job',
     applying:      'Sending…',
@@ -38,7 +40,8 @@ const content = {
     title:         (n, trade) => `${n} trabajo${n !== 1 ? 's' : ''} abierto${n !== 1 ? 's' : ''} para ${trade}`,
     emptyTitle:    (trade) => `Por ahora no encontramos ningún proyecto${trade ? ` que necesite ${trade}` : ''} y coincida con tus condiciones de búsqueda.`,
     emptyRefine:   'Ajusta tu búsqueda: un radio más amplio o menos filtros muestran más proyectos.',
-    notify:        'Recibirás una notificación cuando se publique un nuevo proyecto que coincida con esta búsqueda, de un contratista nuevo o de uno que ya está en TradeLink. Revisamos cada hora.',
+    notify:        'Recibirás una notificación cuando se publique un nuevo proyecto que coincida con esta búsqueda, de un contratista nuevo o de uno que ya está en TradeLink. Revisamos cada hora. Solo se vigila tu última búsqueda: una nueva búsqueda reemplaza a esta.',
+    notWatched:    'Esta búsqueda ya no se vigila: solo se vigila tu última búsqueda. Busca de nuevo para recibir notificaciones de ella.',
     refine:        'Ajustar búsqueda',
     apply:         'Postularme',
     applying:      'Enviando…',
@@ -70,6 +73,8 @@ export default function JobResultsPage() {
   const jobTrade   = state?.trade      ?? '';
   const hourlyRate = state?.hourlyRate ?? null;
   const unit       = state?.unit       ?? 'mi';
+  // Only the latest search is watched: promise a notification only while this page's search is that one
+  const watched    = useSearchWatched(state?.search ?? null);
 
   // Read-only rate explanation written by the contractor — { tradeName, text }
   const [rateCommentView, setRateCommentView] = useState(null);
@@ -114,7 +119,9 @@ export default function JobResultsPage() {
               <p className="text-sm font-bold text-slate-700">{t.emptyTitle(jobTrade)}</p>
               <p className="text-sm text-slate-500 mt-1">{t.emptyRefine}</p>
             </div>
-            <p className="text-xs text-sky-700 bg-sky-50 border border-sky-100 rounded-xl px-4 py-3">🔔 {t.notify}</p>
+            {watched
+              ? <p data-testid="watch-note" className="text-xs text-sky-700 bg-sky-50 border border-sky-100 rounded-xl px-4 py-3">🔔 {t.notify}</p>
+              : <p data-testid="watch-note" className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">🔕 {t.notWatched}</p>}
             <button type="button" onClick={() => navigate('/dashboard/trade')}
               className="text-sm font-bold px-6 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-white shadow-sm transition">
               {t.refine}

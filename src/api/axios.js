@@ -1,5 +1,6 @@
 import axios from 'axios';
 import useAuthStore from '../stores/authStore.js';
+import { withTabLock } from '../utils/tabLock.js';
 
 const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 
@@ -24,20 +25,48 @@ const skipRefresh = (url = '') => NO_REFRESH.some((p) => url.includes(p));
 // POST /auth/refresh ROTATES the refresh cookie, so two concurrent refreshes
 // would invalidate each other. Every 401 awaits the SAME in-flight refresh,
 // then retries its original request once.
+//
+// The same is true ACROSS TABS: two tabs that both get a 401 (e.g. their hourly
+// search checks firing together) each sent their own refresh with the same
+// cookie. Both were answered, but the cookie one of them received was already
+// dead — and if the browser kept that one, the next refresh failed and the
+// user was signed out. So the refresh runs under a lock shared by all tabs,
+// and a tab that waited for it uses the token the other tab just got.
 let refreshing = null;
+
+// The access token as the last tab stored it (zustand persist → localStorage)
+function storedToken() {
+  try { return JSON.parse(localStorage.getItem('tl-auth'))?.state?.token ?? null; }
+  catch { return null; }
+}
+
+// Still valid for a little while? (reads the JWT's own expiry; unreadable = no)
+function tokenLive(token) {
+  try {
+    const part = String(token).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const { exp } = JSON.parse(atob(part));
+    return typeof exp === 'number' && exp * 1000 > Date.now() + 5000;
+  } catch { return false; }
+}
 
 function refreshAccessToken() {
   if (!refreshing) {
-    // Bare axios (not `api`) so this request bypasses the interceptors below
-    // and can't itself trigger the 401-retry path.
-    refreshing = axios
-      .post(`${baseURL}/auth/refresh`, {}, { withCredentials: true })
-      .then(({ data }) => {
-        if (!data?.token) throw new Error('No token in refresh response');
-        useAuthStore.getState().setToken(data.token);
-        return data.token;
-      })
-      .finally(() => { refreshing = null; });
+    refreshing = withTabLock('tl-auth-refresh', async () => {
+      // Another tab renewed the session while this one waited for the lock:
+      // take its token. Refreshing again would rotate the cookie that tab
+      // just received.
+      const other = storedToken();
+      if (other && other !== useAuthStore.getState().token && tokenLive(other)) {
+        useAuthStore.getState().setToken(other);
+        return other;
+      }
+      // Bare axios (not `api`) so this request bypasses the interceptors below
+      // and can't itself trigger the 401-retry path.
+      const { data } = await axios.post(`${baseURL}/auth/refresh`, {}, { withCredentials: true });
+      if (!data?.token) throw new Error('No token in refresh response');
+      useAuthStore.getState().setToken(data.token);
+      return data.token;
+    }).finally(() => { refreshing = null; });
   }
   return refreshing;
 }

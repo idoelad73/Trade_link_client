@@ -17,6 +17,11 @@ import { persist } from 'zustand/middleware';
  *
  * Every new search REPLACES the one before it. Kept in localStorage, under the
  * user's id, so it survives a reload and two people on one browser stay apart.
+ *
+ * Several tabs: each tab has its own copy in memory. When another tab changes
+ * the stored one (a new search, a check, "Dismiss"), this tab reads it again
+ * (see the 'storage' listener at the bottom) — otherwise a tab opened earlier
+ * would write its old search back over the newer one at its next check.
  */
 const useSearchWatchStore = create(
   persist(
@@ -67,5 +72,17 @@ const useSearchWatchStore = create(
     { name: 'tl-search-watch' },
   ),
 );
+
+export const SEARCH_WATCH_KEY = 'tl-search-watch';
+
+/** Reads the saved search again from the browser's storage (another tab may have changed it). */
+export const reloadSearchWatch = () => Promise.resolve(useSearchWatchStore.persist.rehydrate());
+
+// Another tab wrote the saved search → take it over here
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key === SEARCH_WATCH_KEY) reloadSearchWatch();
+  });
+}
 
 export default useSearchWatchStore;

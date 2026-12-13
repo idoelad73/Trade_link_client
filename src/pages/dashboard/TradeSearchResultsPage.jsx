@@ -9,6 +9,7 @@ import Intro from '../../components/shared/Intro.jsx';
 import Tip from '../../components/shared/Tip.jsx';
 import { runTradeSearch, widerDistance, shownDistance, MAX_DISTANCE } from '../../utils/savedSearch.js';
 import { toast } from '../../utils/toast.js';
+import useSearchWatched from '../../hooks/useSearchWatched.js';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function formatDistance(meters, unit) {
@@ -36,7 +37,8 @@ const content = {
     widen:       (n, unit) => `Search within ${n} ${unit}`,
     widening:    'Searching…',
     widenFailed: 'Search failed. Please try again.',
-    notify:      (trade) => `You will get a notification when a new ${trade} professional that matches this search joins TradeLink. We check every hour.`,
+    notify:      (trade) => `You will get a notification when a new ${trade} professional that matches this search joins TradeLink. We check every hour. Only your latest search is watched — a new search replaces this one.`,
+    notWatched:  'This search is no longer watched — only your latest search is. Search again to get notifications for it.',
     refine:      'Refine search',
     title:     (trade, site) => `${trade} professionals near project "${site}"`,
     distance:  'away',
@@ -60,7 +62,8 @@ const content = {
     widen:       (n, unit) => `Buscar hasta ${n} ${unit}`,
     widening:    'Buscando…',
     widenFailed: 'Error en la búsqueda. Inténtalo de nuevo.',
-    notify:      (trade) => `Recibirás una notificación cuando un nuevo profesional de ${trade} que coincida con esta búsqueda se una a TradeLink. Revisamos cada hora.`,
+    notify:      (trade) => `Recibirás una notificación cuando un nuevo profesional de ${trade} que coincida con esta búsqueda se una a TradeLink. Revisamos cada hora. Solo se vigila tu última búsqueda: una nueva búsqueda reemplaza a esta.`,
+    notWatched:  'Esta búsqueda ya no se vigila: solo se vigila tu última búsqueda. Busca de nuevo para recibir notificaciones de ella.',
     refine:      'Ajustar búsqueda',
     title:     (trade, site) => `Profesionales de ${trade} cerca del proyecto "${site}"`,
     distance:  'de distancia',
@@ -202,6 +205,8 @@ export default function TradeSearchResultsPage() {
   const search       = state?.search       ?? null;   // the search itself (to run it again, wider)
   const typicalRate  = useTradeRate(trade);
   const [widening, setWidening] = useState(false);
+  // Only the latest search is watched: promise a notification only while this page's search is that one
+  const watched = useSearchWatched(search);
 
   // "Widen your search": the same search with a radius that reaches the nearest pro
   const wider = nearest && search ? widerDistance(nearest.distanceMeters, unit) : null;
@@ -310,7 +315,9 @@ export default function TradeSearchResultsPage() {
               </div>
             )}
 
-            <p className="text-xs text-sky-700 bg-sky-50 border border-sky-100 rounded-xl px-4 py-3">🔔 {t.notify(trade)}</p>
+            {watched
+              ? <p data-testid="watch-note" className="text-xs text-sky-700 bg-sky-50 border border-sky-100 rounded-xl px-4 py-3">🔔 {t.notify(trade)}</p>
+              : <p data-testid="watch-note" className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">🔕 {t.notWatched}</p>}
 
             <button type="button" onClick={() => navigate('/dashboard/contractor')}
               className="text-sm font-bold px-6 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-white shadow-sm transition">

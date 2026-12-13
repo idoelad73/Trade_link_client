@@ -34,7 +34,7 @@ const app = (
   </Routes>
 );
 
-const search = { kind: 'trades', siteId: 's1', siteName: 'Downtown Tower', siteAddress: '3 Main St', trade: 'Electrician', tradeEntry: {}, distance: 25, unit: 'mi', maxRate: 80, minRating: null, directSearch: true, mySiteNames: [] };
+const search = { kind: 'trades', id: 'srch-1', siteId: 's1', siteName: 'Downtown Tower', siteAddress: '3 Main St', trade: 'Electrician', tradeEntry: {}, distance: 25, unit: 'mi', maxRate: 80, minRating: null, directSearch: true, mySiteNames: [] };
 const emptyState = (over = {}) => ({
   results: [], siteName: 'Downtown Tower', siteId: 's1', trade: 'Electrician', tradeEntry: {}, unit: 'mi', directSearch: true,
   nearest: null, search, ...over,
@@ -42,6 +42,8 @@ const emptyState = (over = {}) => ({
 const openSearch = (state, lang = 'en') => {
   signInAsContractor();
   setLang(lang);
+  // the page's search is the contractor's latest one — the one being watched
+  if (state.search) useSearchWatchStore.getState().saveSearch('contractor1', state.search, []);
   renderWithProviders(app, { route: { pathname: SEARCH_PATH, state } });
 };
 const card = () => screen.getByTestId('empty-search');
@@ -130,7 +132,9 @@ describe('Trade pro job search that finds nothing', () => {
   const openJobs = (lang = 'en') => {
     signInAsTrade();
     setLang(lang);
-    renderWithProviders(app, { route: { pathname: JOBS_PATH, state: { results: [], trade: 'Electrician', hourlyRate: 50, unit: 'mi' } } });
+    const jobSearch = { kind: 'jobs', id: 'jobs-1', distance: 25, unit: 'mi', minGrade: null, siteType: null, trade: 'Electrician' };
+    useSearchWatchStore.getState().saveSearch('trade1', jobSearch, []);     // the trade pro's latest search
+    renderWithProviders(app, { route: { pathname: JOBS_PATH, state: { results: [], trade: 'Electrician', hourlyRate: 50, unit: 'mi', search: jobSearch } } });
   };
 
   it('says nothing matches, asks to refine, and promises a notification about new PROJECTS', () => {
