@@ -4,17 +4,27 @@ import useUIStore from './stores/uiStore';
 
 const content = {
   en: {
-    tagline: "Bridge the gap between ideas and results.",
+    tagline: "The crew you need, when you need it",
     subtitle:
-      "TradeLink helps you connect, collaborate, and deliver — all in one clean, powerful workspace.",
+      "Licensed, local trade pros, available today, tomorrow or this week.",
+    points: [
+      "Search by trade and ZIP, see who's free",
+      "Book in a few taps",
+      "No calling around. No waiting for callbacks",
+    ],
     cta: "Let's start work",
     videoLabel: "TradeLink commercial",
     footerText: "© 2026 TradeLink. All rights reserved.",
   },
   es: {
-    tagline: "Conecta ideas con resultados.",
+    tagline: "El equipo que necesitas, cuando lo necesitas",
     subtitle:
-      "TradeLink te ayuda a conectar, colaborar y entregar — todo en un espacio de trabajo limpio y poderoso.",
+      "Profesionales locales con licencia, disponibles hoy, mañana o esta semana.",
+    points: [
+      "Busca por oficio y código postal, mira quién está libre",
+      "Reserva en unos pocos toques",
+      "Sin llamar a nadie. Sin esperar a que te devuelvan la llamada",
+    ],
     cta: "Empecemos a trabajar",
     videoLabel: "Comercial de TradeLink",
     footerText: "© 2026 TradeLink. Todos los derechos reservados.",
@@ -65,14 +75,24 @@ export default function PonsLanding() {
         </h1>
 
         {/* Tagline */}
-        <p className="text-xl sm:text-2xl font-semibold text-slate-700 max-w-xl mb-4 leading-snug">
+        <p className="text-2xl sm:text-3xl font-bold text-slate-800 max-w-2xl mb-3 leading-snug">
           {t.tagline}
         </p>
 
         {/* Subtitle */}
-        <p className="text-base text-slate-500 max-w-lg mb-10 leading-relaxed">
+        <p className="text-base sm:text-lg text-slate-500 max-w-lg mb-6 leading-relaxed">
           {t.subtitle}
         </p>
+
+        {/* How it works, in three points */}
+        <ul className="flex flex-col sm:flex-row sm:flex-wrap justify-center gap-2 sm:gap-3 mb-10 max-w-3xl" data-testid="landing-points">
+          {t.points.map((point) => (
+            <li key={point} className="flex items-center gap-2 bg-white/80 border border-sky-100 rounded-full pl-2 pr-4 py-1.5 text-sm text-slate-600 shadow-sm text-left">
+              <span className="w-5 h-5 rounded-full bg-gradient-to-br from-sky-400 to-amber-400 text-white text-[11px] font-bold flex items-center justify-center flex-shrink-0" aria-hidden="true">✓</span>
+              {point}
+            </li>
+          ))}
+        </ul>
 
         {/* CTA */}
         <button
